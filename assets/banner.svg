@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="I.S.A.A.C. Intelligent System for Autonomous Action and Control">
+  <rect width="1280" height="400" fill="#10201c"/>
+  <g fill="#ffb547"><rect x="84" y="187" width="10" height="26" rx="5"/><rect x="108" y="173" width="10" height="54" rx="5"/><rect x="132" y="152" width="10" height="96" rx="5"/><rect x="156" y="125" width="10" height="150" rx="5"/><rect x="180" y="148" width="10" height="104" rx="5"/><rect x="204" y="105" width="10" height="190" rx="5"/><rect x="228" y="134" width="10" height="132" rx="5"/><rect x="252" y="164" width="10" height="72" rx="5"/><rect x="276" y="141" width="10" height="118" rx="5"/><rect x="300" y="171" width="10" height="58" rx="5"/><rect x="324" y="183" width="10" height="34" rx="5"/><rect x="348" y="191" width="10" height="18" rx="5"/></g>
+  <path d="M382 160 L382 246 L403 226 L418 259 L433 252 L418 220 L447 218 Z" fill="#f6f1e4"/>
+  <text x="520" y="216" fill="#f6f1e4" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="8">I.S.A.A.C.</text>
+  <text x="525" y="264" fill="#a9c0b6" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="25">Intelligent System for Autonomous Action and Control</text>
+</svg>

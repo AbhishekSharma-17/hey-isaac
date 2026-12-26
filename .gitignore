@@ -1,0 +1,24 @@
+# Keys and credentials: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+credentials*.json
+secrets/
+
+# Models, recordings and logs
+models/
+*.gguf
+*.bin
+*.wav
+*.log
+
+# Build output
+node_modules/
+dist/
+out/
+.DS_Store
