@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Stops a commit that adds something shaped like a key. The CI scan is the fuller check.
 pattern='sk-(ant-|proj-|or-)?[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{35}|gsk_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{22,}|hf_[A-Za-z0-9]{30,}|AKIA[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY'
-diff=$(git diff --cached -U0 --no-color --text) || exit 1
-if grep -E '^\+' <<<"$diff" | grep -qE -e "$pattern"; then
+# Images are part of the diff too, so drop null bytes and read everything as text.
+diff=$(git diff --cached -U0 --no-color --text | tr -d '\0'; exit "${PIPESTATUS[0]}") || exit 1
+if grep -aE '^\+' <<<"$diff" | grep -aqE -e "$pattern"; then
   echo "Commit stopped: a staged line looks like a key or credential. Remove it and try again." >&2
   exit 1
 fi
