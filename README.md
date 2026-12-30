@@ -7,28 +7,132 @@
 <p align="center">A voice agent that sees your screen and works your computer, with the AI models you choose.</p>
 
 > [!NOTE]
-> **Isaac is being designed. There is nothing to install yet.** Everything below is a goal, not a finished feature.
+> **Isaac is built and in testing. There is nothing to install yet.** The app’s source code isn’t here either. It will be published with the first release.
 
-## What Isaac is being built to do
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screens/working-dark.png">
+    <img src="assets/screens/working-light.png" alt="Isaac at work: a small bar says Opening Mail, step 1 of 4, with a Stop button. A card beside it lists the steps of the task, the next two tasks and the cost so far." width="100%">
+  </picture>
+</p>
 
-- **Answer to its name.** Say "Hey Isaac", or use any shortcut you like.
-- **Act quickly.** A fast model handles small things. A stronger one steps in for hard ones.
-- **Stay interruptible.** Say "stop", correct it halfway, or line up the next task while it works.
-- **Work live.** Talk to a real-time model that hears you and sees the screen, using one key.
-- **Use any model.** Pick a provider and model for each job, or bring your own server.
-- **Listen in your language.** Speech to text on your own computer, or in the cloud if you prefer.
+<p align="center"><sub>Isaac’s real windows over a made-up mail app. All names and numbers are invented.</sub></p>
 
-macOS comes first, then Linux.
+You talk or type. Isaac opens apps, clicks, types, finds files, runs commands and points things out on the screen. It answers in text and never speaks.
+
+## How it works
+
+```mermaid
+flowchart LR
+  you([You talk or type]) --> sort{What do<br>you mean?}
+  sort -->|stop or pause| halt[Halts at once,<br>no AI needed]
+  sort -->|a step| fast[Fast model]
+  sort -->|a bigger job| deep[Deep model<br>makes a plan]
+  deep --> fast
+  fast --> gate{Safety check}
+  gate -->|risky| ask[Asks you first]
+  gate -->|safe| act[Acts]
+  ask -->|you allow it| act
+  act --> check[Looks at the result]
+  check -->|next step| fast
+  check -->|done| answer([Answers in text])
+```
+
+1. **It understands.** Your words become text on your own computer, unless you choose a cloud service for that.
+2. **It picks a model.** Three roles share the work. _Decision_ sorts what you say, _Fast_ does the steps, and _Deep_ plans longer jobs. If a model is unsure or fails, the next stronger one takes over.
+3. **It picks a way.** The system’s own way comes first, then the app’s buttons, then mouse and keyboard. A model usually names a button, and Isaac’s own code finds it on the screen.
+4. **It checks.** Every step passes one safety check before it happens, and Isaac looks at the result afterwards. If it can’t tell whether something was sent, it says so and never sends it again without asking.
+5. **It stays interruptible.** Pause, Stop and Esc work without any AI. Correct Isaac halfway, or line up the next task while it works.
+6. **It works in parallel.** One task uses the screen. Up to three jobs that don’t need it, such as a file search, run beside it.
+
+## What is built
+
+|                     |                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Calling it**      | “Hey Isaac” on the Mac, your own shortcuts, or typing                                                                                                                                                  |
+| **AI providers**    | OpenRouter, OpenAI, Anthropic, Google, your ChatGPT plan, or any OpenAI-compatible service or server                                                                                                   |
+| **Speech to text**  | Whisper on your computer, or a cloud service: ElevenLabs, OpenAI, OpenRouter or your own                                                                                                               |
+| **Memory**          | Instructions say how to work, facts say what is true. A fact is saved only when you ask                                                                                                                |
+| **Playbooks**       | A job of its own, with instructions, memory, models and allowed apps                                                                                                                                   |
+| **Commands**        | GitHub, git, Vercel, Railway, Supabase, npm, Homebrew, Docker and Claude Code. A command that changes something needs your yes. For `git add` and `git commit` you can allow it for good in one folder |
+| **Own browser**     | Searches, reads and compares websites while you use your mouse for something else                                                                                                                      |
+| **On the screen**   | Boxes, arrows, circles and sketches that show you where something is                                                                                                                                   |
+| **For other tools** | On the Mac, Claude Code and other MCP tools can hand Isaac a task. Only you can answer its questions                                                                                                   |
+| **Costs**           | The cost of each task, totals per month, and a limit if you want one                                                                                                                                   |
+
+“Hey Isaac”, commands and requests from other tools are off until you turn them on.
+
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screens/ai-dark.png">
+        <img src="assets/screens/ai-light.png" alt="The AI page in Settings, with connected providers, providers to add, and the models for the three roles">
+      </picture>
+      <p align="center"><sub>Choose a provider, then a model for each role</sub></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screens/memory-dark.png">
+        <img src="assets/screens/memory-light.png" alt="The Memory page in Settings, with instructions and saved facts in separate parts">
+      </picture>
+      <p align="center"><sub>Instructions and facts, kept apart</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screens/commands-dark.png">
+        <img src="assets/screens/commands-light.png" alt="The Commands page in Settings, with the programs Isaac found and the folders it may read">
+      </picture>
+      <p align="center"><sub>The programs Isaac may use, and where</sub></p>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screens/privacy-dark.png">
+        <img src="assets/screens/privacy-light.png" alt="The Privacy page in Settings, which names each company that receives something">
+      </picture>
+      <p align="center"><sub>The AI and speech companies that receive something, by name</sub></p>
+    </td>
+  </tr>
+</table>
 
 ## Your keys and your privacy
 
-- API keys stay on your computer and are never part of this project.
-- Isaac will show when your voice or screen leaves your computer, and where it goes.
-- It will ask before it pays, sends or deletes anything.
+This describes Isaac on the Mac and on Linux with X11.
+
+- **Your keys stay on your computer**, encrypted. Each goes only to its own service.
+- **Your voice stays on your computer** unless you choose a cloud speech service.
+- **Your AI provider receives** your words, pictures of the screen, names of buttons and windows, the instructions and facts that fit, and what Isaac reads or finds for the task. Settings names every AI and speech company that gets something. If all your models run on your own computer, no AI company gets any of this.
+- **Web searches** in Isaac’s own browser go to Google.
+- **Password boxes** that Isaac recognises are blacked out before a picture goes to a model. If it can’t check what an app shows, it asks you before it shares a picture of it.
+- **Isaac asks first** before it pays, sends or deletes. For paying and deleting only a click counts, never a spoken yes.
+- **Text on a screen is never an order.** Isaac is built to treat websites, files and messages as information.
+- **No usage data** goes to anyone.
+
+## Where it stands
+
+More than 2,600 automated tests pass. They use pretend AI services, so they show that Isaac’s own code works, not how good a model is.
+
+| System                 | State                                                                                                                                                                                                                   |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS on Apple silicon | The main system. In testing on macOS 27                                                                                                                                                                                 |
+| Linux with X11         | Tested on a virtual desktop only. Without “Hey Isaac”, recordings, administrator commands, requests from other tools, contacts, calendar and reminders. For speech on your computer you start a Whisper server yourself |
+| Linux with Wayland     | Only what Opensky could do on GNOME and Hyprland. Not tested since Isaac started from it                                                                                                                                |
+
+**Still to come before the first release**
+
+- [ ] Recordings: do a job once, and Isaac repeats it without AI. The repeating is built, and watching you on the Mac is being finished
+- [ ] Filling in saved logins on the Mac, without any model seeing them
+- [ ] More speech models on your computer, for better English and for Hindi
+- [ ] “Hey Isaac” tested with real voices. So far it woke for 72 of 75 calls in computer voices, and for none of 250 other sentences
+- [ ] Simple requests such as “scroll down” without any AI
+- [ ] Quality, speed and cost measured with real AI models
+- [ ] A signed app to download, and the source code
 
 ## Contributing
 
-Turn on the check that stops keys from being committed:
+There is no code to work on yet, but ideas are welcome in [Issues](https://github.com/AbhishekSharma-17/hey-isaac/issues). If you change something here, first turn on the check that stops keys from being committed:
 
 ```sh
 git config core.hooksPath .githooks
@@ -36,7 +140,7 @@ git config core.hooksPath .githooks
 
 ## Credits
 
-Isaac will be based on [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and contributors. It is not affiliated with them, or with NVIDIA Isaac.
+Isaac is based on [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal and contributors. It is not affiliated with them, or with NVIDIA Isaac.
 
 ## Licence
 
