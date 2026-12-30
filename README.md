@@ -23,7 +23,7 @@ You talk or type. Isaac opens apps, clicks, types, finds files, runs commands an
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
   you([You talk or type]) --> sort{What do<br>you mean?}
   sort -->|stop or pause| halt[Halts at once,<br>no AI needed]
   sort -->|a step| fast[Fast model]
