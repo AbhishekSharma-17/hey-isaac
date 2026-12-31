@@ -1,6 +1,6 @@
 # What’s new
 
-Isaac has no numbered releases yet. This is what changed at the end of December 2026.
+Isaac has no numbered releases yet. This is what changed at the turn of the year 2026/27.
 
 ## Faster, and it works while you talk
 
@@ -9,7 +9,8 @@ Isaac has no numbered releases yet. This is what changed at the end of December 
 - **A faster lane** for ChatGPT plans, and a connection to OpenAI that stays open between questions.
 - **Quick steps leave thinking out** where the model allows it. Big jobs still get it.
 - **Live speech models.** Two models that write along while you speak, marked “Live” in Settings, with their price. In our tests the text was there 0.6 s after the last word instead of 1.8 s.
-- **A sentence ends in a loud room too.** Music or another voice no longer keeps it open.
+- **Noise is taken out**, on the Mac itself: music, a fan or typing no longer starts a sentence or keeps one open. In our tests with recordings, Isaac was as quick in a loud room as in a silent one. Other people’s voices stay in.
+- **Talk in the room is ignored**: the news, a song or a phone call that asks nothing of Isaac ends without a word or a step.
 - **Simple commands need no AI**: click a name, open any app, scroll to the end.
 - **Several things from one look**, such as closing three tabs, without a new thought for each.
 

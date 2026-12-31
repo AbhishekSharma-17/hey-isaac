@@ -131,6 +131,44 @@ test("MIC-5 the noise of a room alone is no request, and no service gets it", as
   assert.equal(e.all("NoWords").length, e.all("SpeechStarted").length);
 });
 
+/** A Mac that takes out all but voices: the words of these tests, and a television. */
+const isVoice = (level) => level >= 3000 || level === 2000;
+const voiceOnly = (sound) => {
+  const level = Math.abs(Buffer.from(sound).readInt16LE(0));
+  return Buffer.from(isVoice(level) ? sound : new Uint8Array(sound.length));
+};
+
+test("MIC-6 where noise can be taken out, a loud room is like a silent one", async () => {
+  const e = await on({ start: { voiceOnly } });
+  await e.hear(music(9000, 2500));
+  assert.equal(e.all("SpeechStarted").length, 0, "music wakes nobody");
+  const long = "write to anna that we meet on monday";
+  const over = say(long).map((level, i) => level || music(300, 2500)[i % 15]);
+  await e.hear(over, music(1200, 2500));
+  assert.deepEqual(e.texts(), [long]);
+  await e.hear(music(3000, 2500));
+  assert.equal(e.all("SpeechStarted").length, 1);
+});
+
+test("MIC-6 words that the music hides are read again without it", async () => {
+  const e = await on({ start: { voiceOnly } });
+  e.whisper.answers.push("");
+  await e.hear(say("play the music"), music(1500, 2500));
+  assert.deepEqual(e.texts(), ["play the music"]);
+});
+
+test("MIC-6 if the noise can’t be taken out any more, everything goes on as before", async () => {
+  const e = await on({
+    start: {
+      voiceOnly: () => {
+        throw Error("no unit");
+      },
+    },
+  });
+  await e.hear(say("send it to"), silence(1300));
+  assert.deepEqual(e.texts(), ["send it to"]);
+});
+
 test("MIC-6 somebody who goes on talking over music isn’t cut off", async () => {
   const e = await on();
   const long = "write to anna that we meet on monday";
@@ -374,8 +412,10 @@ test("what was heard while the computer played sound is marked", async () => {
       last: 0,
       quiet: 60,
       pcm: Buffer,
+      voicePcm: () => null,
     });
     s.pcm = () => Buffer.alloc(0);
+    s.voicePcm = () => null;
     s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);
@@ -405,6 +445,7 @@ test("“Hey Isaac” leaves the text, but the message says that it was there", 
     const s = { id: "s", startedAt: 10, beganAt: 10, endedAt: 20, blocks: [] };
     Object.assign(s, { sound: 20, last: 0, quiet: 60 });
     s.pcm = () => Buffer.alloc(0);
+    s.voicePcm = () => null;
     s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);
@@ -435,6 +476,7 @@ test("a thank-you that only the service heard was a noise in the room", async ()
     const s = { id: "s", startedAt: 10, beganAt: 10, endedAt: 20, blocks: [] };
     Object.assign(s, { sound: 20, last: 0, quiet: 60 });
     s.pcm = () => Buffer.alloc(0);
+    s.voicePcm = () => null;
     s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);

@@ -130,6 +130,30 @@ test(
   },
 );
 
+test(
+  "sound: noise is taken out of it at once, block by block",
+  { skip },
+  (t) => {
+    const clean = mac.sound.voiceOnly();
+    const loudest = (sound) =>
+      Math.max(...new Int16Array(sound.buffer, sound.byteOffset, 320));
+    let left = 0;
+    for (let n = 0; n < 150; n++) {
+      const sound = new Int16Array(320).map(
+        (_, i) => 6000 * Math.sin((n * 320 + i) * 0.13) + 2000 * Math.random(),
+      );
+      const block = new Uint8Array(sound.buffer);
+      const before = Buffer.from(block);
+      const voice = clean(block);
+      if (!voice) return t.skip("this Mac has no voice isolation");
+      assert.ok(before.equals(block), "the sound itself stays");
+      if (n >= 100) left = Math.max(left, loudest(voice));
+    }
+    assert.ok(left < 380, `${left} is still loud`); // “audible” in ear/sound.js
+    assert.throws(() => clean(new Uint8Array(3)), /voiceOnly needs/);
+  },
+);
+
 test("sound: heard, quiet and unknown", { skip }, async () => {
   const { execFile } = require("node:child_process");
   const os = require("node:os");

@@ -464,6 +464,7 @@ function computer(start = {}) {
     },
     // null: it wasn't listening, so nobody knows
     "sound.playedBetween": () => (watching.size ? now.sound : null),
+    // computer({ voiceOnly: (block) => … }) can take the noise out of the sound.
     lockState: () => ({ locked: now.locked }),
 
     // `program: { out: "text", code: 0, done? }` in the start values says what every program does.
@@ -532,6 +533,7 @@ function computer(start = {}) {
       (!!start.watches && name.startsWith("watch.")) ||
       ("macQuestion" in start && name.startsWith("macQuestion.")) ||
       (!!start.icons && name.startsWith("icons.")) ||
+      (!!start.voiceOnly && name === "sound.voiceOnly") ||
       (!!start.logins && name.startsWith("logins.")),
     on: (event, listener) => {
       const entry = [event, listener];
@@ -551,6 +553,8 @@ function computer(start = {}) {
     if (inner) made[group] = { ...made[group], [inner]: call };
     else made[name] = call;
   }
+  // This one answers at once, unlike all others.
+  made.sound.voiceOnly = () => start.voiceOnly;
   return {
     ...made,
     calls,

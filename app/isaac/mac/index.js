@@ -332,6 +332,15 @@ function createMac(native, { grace = GRACE, loginsFolder } = {}) {
       watch: (on, who) => call("sound.watch", { on, who }),
       playedBetween: async (from, to) =>
         (await call("sound.playedBetween", { from, to })).played,
+      voiceOnly: () => {
+        let fresh = true;
+        return (block) => {
+          const copy = Buffer.from(block);
+          const isClean = native.voiceOnly(copy, fresh);
+          fresh = false;
+          return isClean ? copy : null;
+        };
+      },
     },
     lockState: () => call("lockState"),
     // Is VoiceOver on? After this "voiceOver" { on } tells every change.

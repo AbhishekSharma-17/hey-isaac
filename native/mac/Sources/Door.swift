@@ -1,10 +1,12 @@
 // The door to JavaScript: start(callback) once, then send(json). Answers and events arrive as JSON in the callback.
+// voiceOnly(sound, fresh) works on the sound itself, fifty times a second, so it answers at once.
 // The callback runs through Node's own thread-safe function, so this works in Electron and in plain Node.
 import AppKit
 import Foundation
 
 private var door: napi_threadsafe_function?
 private let atDoor = NSLock()
+private var voices: VoiceOnly?  // only used in JavaScript's own thread
 
 private func post(_ j: J) {
     var j = j
@@ -53,7 +55,7 @@ private func receive(_ json: String) {
 
 @_cdecl("napi_register_module_v1")
 public func register(_ env: napi_env, _ exports: napi_value) -> napi_value? {
-    var start: napi_value?, send: napi_value?
+    var start: napi_value?, send: napi_value?, voiceOnly: napi_value?
     napi_create_function(env, "start", 5, { env, info in
         var argc = 1, argv: napi_value?, name: napi_value?
         napi_get_cb_info(env, info, &argc, &argv, nil, nil)
@@ -84,7 +86,19 @@ public func register(_ env: napi_env, _ exports: napi_value) -> napi_value? {
         if let s = text(env, argv) { receive(s) } else { napi_throw_type_error(env, nil, "send needs a text") }
         return nil
     }, nil, &send)
+    // A Buffer with 16-bit samples, 16,000 a second. fresh: another recording begins. true: only the voices are left in it.
+    napi_create_function(env, "voiceOnly", 9, { env, info in
+        var argc = 2, argv = [napi_value?](repeating: nil, count: 2), fresh = false, bytes: UnsafeMutableRawPointer?, n = 0, answer: napi_value?
+        napi_get_cb_info(env, info, &argc, &argv, nil, nil)
+        guard napi_get_value_bool(env, argv[1], &fresh) == napi_ok, napi_get_buffer_info(env, argv[0], &bytes, &n) == napi_ok, let bytes, n % 2 == 0, Int(bitPattern: bytes) % 2 == 0 else {
+            napi_throw_type_error(env, nil, "voiceOnly needs a Buffer of samples and true or false"); return nil
+        }
+        if fresh { voices = VoiceOnly(rate: 16000) }
+        napi_get_boolean(env, voices?.clean(UnsafeMutableBufferPointer(start: bytes.assumingMemoryBound(to: Int16.self), count: n / 2)) ?? false, &answer)
+        return answer
+    }, nil, &voiceOnly)
     napi_set_named_property(env, exports, "start", start)
+    napi_set_named_property(env, exports, "voiceOnly", voiceOnly)
     napi_set_named_property(env, exports, "send", send)
     return exports
 }

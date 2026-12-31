@@ -78,6 +78,7 @@ const uses = {
     "mic.usedByOthers",
     "sound.watch",
     "sound.playedBetween",
+    "sound.voiceOnly",
   ],
   commands: functions.filter((name) => name.startsWith("program.")),
   outside: ["lockState", "program.owns"],

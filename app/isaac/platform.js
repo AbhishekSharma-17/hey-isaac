@@ -82,6 +82,10 @@ const later = [
   "icons.menu",
   "files.binAsks", // does the Finder ask by itself before it empties the Bin?
   "voiceOver", // is it on? Only a Mac has it
+  // voiceOnly() -> clean(block): for one recording, block by block (20 ms, mono, 16 bits,
+  // 16,000 a second). It answers at once with the same sound without everything that is
+  // no voice, 66 ms late, or null if this Mac can't
+  "sound.voiceOnly",
   // A question of macOS about a permission, only for Tasks and only on the user's words.
   // read() -> { text, buttons: [name] } or null. answer({ text, button }) presses one
   "macQuestion.read",

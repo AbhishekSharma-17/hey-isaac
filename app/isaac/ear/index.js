@@ -128,17 +128,32 @@ function createEar({
     onEnd: hearing.end,
   });
 
+  // Music, a fan or typing neither begins a sentence nor keeps one open: how loud it is
+  // counts without them. The words are read from the sound as it was.
+  let clean = null; // for this recording
+  function voiceIn(block) {
+    if (!computer.supports("sound.voiceOnly")) return undefined;
+    try {
+      clean ??= computer.sound.voiceOnly();
+      return clean(block) ?? undefined;
+    } catch (error) {
+      console.error("The noise can’t be taken out:", error);
+      clean = () => null;
+    }
+  }
+
   const mic = createSwitch({
     computer,
     open,
     now,
     exempt: () => personal.get("micSharedWith") ?? [],
     onBlock(block) {
-      sentences.push(block);
+      sentences.push(block, voiceIn(block));
       if (held && now() - held.since > longestHold) talk(false).catch(() => {});
     },
     onOff() {
       sentences.close();
+      clean = null;
       along.leave();
       computer.sound.watch(false, "ear").catch(() => {});
     },

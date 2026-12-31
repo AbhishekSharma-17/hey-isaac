@@ -6,7 +6,7 @@ const { Room, audible, power } = require("./sound");
 const rate = 16000;
 const ms = 20; // one block
 const onset = 4; // blocks of sound that begin a sentence
-const lead = 14; // blocks kept from before it, so that a soft first sound isn’t lost
+const lead = 18; // blocks kept from before it, so that a soft first sound isn’t lost. The voice comes 4 late
 const breath = 6; // a pause long enough to read what was said so far
 const shortest = 13; // the pause after a sentence that sounds finished
 const longest = 60; // the pause after any other: 1.2 s (MIC-6)
@@ -45,8 +45,8 @@ function blockClock(now) {
  * it is over, however loud the room is. Asked with every block.
  * onQuiet(sentence) -> true if it sounds finished. Asked in every quiet moment.
  * onEnd(sentence, cut): cut means that the microphone was switched off.
- * A sentence: { id, startedAt, endedAt, beganAt, blocks, sound, quiet, last, pcm(), voice() }.
- * voice(): how loud the voice in it is, or 0.
+ * A sentence: { id, startedAt, endedAt, beganAt, blocks, sound, quiet, last, pcm(), voicePcm(), voice() }.
+ * voicePcm(): without the noise of the room, or null. voice(): how loud the voice in it is, or 0.
  */
 function createSentences({ now, onStart, onGrow, onMore, onQuiet, onEnd }) {
   let room, clock, recent, run, current, hurrying;
@@ -81,6 +81,10 @@ function createSentences({ now, onStart, onGrow, onMore, onQuiet, onEnd }) {
       voice: () => (u.loudest.length < voiced ? 0 : u.loudest[0]),
       limit: room.limit,
       pcm: () => Buffer.concat(u.blocks.map((b) => b.data)),
+      voicePcm: () =>
+        u.blocks.at(-1).voice
+          ? Buffer.concat(u.blocks.map((b) => b.voice ?? b.data))
+          : null,
     };
     u.beganAt = u.startedAt;
     for (const { level } of blocks) hearVoice(u, level);
@@ -184,12 +188,14 @@ function createSentences({ now, onStart, onGrow, onMore, onQuiet, onEnd }) {
   }
 
   return {
-    push(bytes) {
+    /** voice: the same moment without the noise of the room, if this computer can do that. */
+    push(bytes, voice) {
       const data = Buffer.from(bytes);
       if (data.length !== (rate / 1000) * ms * 2) return;
       const n = clock.next();
-      const loud = room.loud(data, !current);
-      const block = { n, data, loud, level: power(data) };
+      const heard = voice ?? data;
+      const loud = room.loud(heard, !current);
+      const block = { n, data, voice, loud, level: power(heard) };
       if (current) go(current, block);
       else {
         recent = [...recent.slice(1 - lead), block];

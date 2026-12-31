@@ -79,12 +79,17 @@ function createHearing({
     job.reading?.controller.abort();
     job.reading = null;
   }
-  const readable = (job, signal) =>
-    local.read(job.sentence.pcm(), {
-      signal: AbortSignal.any([signal, job.controller.signal]),
+  async function readable({ sentence, controller }, signal) {
+    const options = {
+      signal: AbortSignal.any([signal, controller.signal]),
       language: language(),
-      sure: job.sentence.sound >= words,
-    });
+      sure: sentence.sound >= words,
+    };
+    const voice = sentence.voicePcm();
+    const text = await local.read(sentence.pcm(), options);
+    // Music can hide short words. The voice alone is heard a little worse, so only then.
+    return text || !voice ? text : local.read(voice, options);
+  }
   function read(job) {
     giveUp(job);
     const { sentence } = job;
