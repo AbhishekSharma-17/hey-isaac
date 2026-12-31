@@ -377,7 +377,7 @@ const tests = {
     await page.sees("the sound never leaves this computer");
     // Looking at a service that is connected changes nothing.
     await placeTab(page, "OpenRouter");
-    await page.sees("maker/other · free");
+    await page.sees("free · maker/other");
     assert.equal(await picked(page), "");
     assert.doesNotMatch(await page.text(), /Nemotron/);
     assert.match(await inUse(), /Whisper base · On this Mac/);
@@ -444,7 +444,7 @@ const tests = {
     // OpenRouter's own list of speech models, with a search.
     await page.run('go("voice")');
     await placeTab(page, "OpenRouter");
-    await page.sees("maker/other · free");
+    await page.sees("free · maker/other");
     await page.type("main .find", "hears");
     await page.until(
       '!document.querySelector("main").innerText.includes("Maker: Other")',
@@ -456,6 +456,20 @@ const tests = {
       connection: "openrouter",
       model: "maker/hears",
     });
+
+    // One that writes along says so, with its price, also for silence.
+    await page.type("main .find", "live");
+    await page.until(
+      '!document.querySelector("main").innerText.includes("Maker: Hears\\n")',
+    );
+    await page.click("Maker: Live");
+    await page.sees("OpenRouter reads the finished sentence with MAI");
+    assert.deepEqual(speech(), {
+      connection: "openrouter",
+      model: "maker/live",
+      live: "elevenlabs_scribe",
+    });
+    assert.match(await inUse(), /\$0.22 an hour while connected[^]*Live/);
 
     // Any OpenAI-compatible service, with what it offers or a typed name.
     await page.click("OpenAI-compatible");
@@ -1023,6 +1037,23 @@ const tests = {
     assert.deepEqual(world.personal.get("picturesOfApps"), {
       "com.example.draw": "no",
     });
+  },
+
+  async "what is always allowed can be taken back"(start) {
+    const { page, world } = await start({ full: true }, "settings", "commands");
+    const one = { kind: "send", app: "com.google.Chrome", name: "Chrome" };
+    const bin = { kind: "delete", app: "com.apple.finder", name: "Finder" };
+    await world.personal.set("alwaysAllowed", [
+      bin,
+      { ...one, site: "shop.example" },
+    ]);
+    // The page shows it at once, also while it is open.
+    await page.sees("shop.example");
+    await page.click("Remove Deleting in Finder");
+    await page.until('!document.body.innerText.includes("Finder")');
+    assert.deepEqual(world.personal.get("alwaysAllowed"), [
+      { ...one, site: "shop.example" },
+    ]);
   },
 
   async "shortcuts are kept only if their keys arrive"(start) {

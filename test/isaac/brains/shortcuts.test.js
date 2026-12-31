@@ -92,6 +92,24 @@ test("the greeting can end like a sentence of its own", () => {
   }
 });
 
+test("the same scroll said twice in one breath is one longer scroll", () => {
+  assert.deepEqual(local("Scroll down. Scroll down."), {
+    action: "scroll",
+    dy: 1200,
+  });
+  const little = local("Scroll down a little.");
+  assert.deepEqual(local("Scroll down a little. Scroll down a little."), {
+    ...little,
+    dy: 2 * little.dy,
+  });
+  for (const request of [
+    "Scroll down. Scroll up.",
+    "Scroll down. Open Safari.",
+    "Don't scroll down. Scroll up.",
+  ])
+    assert.equal(local(request), undefined, request);
+});
+
 test("exact Chinese Chrome requests use the same local app as open Chrome", () => {
   for (const language of ["auto", "zh", "zh-Hans", "zh-Hant"]) {
     for (const input of [

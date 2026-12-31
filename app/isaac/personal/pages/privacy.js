@@ -80,7 +80,7 @@ async function privacyPage() {
       group(
         tr("Who receives something"),
         tr(
-          "While you work with Isaac: your words, pictures of the screen and names of buttons, and the instructions and facts that fit.",
+          "While you work with Isaac: your words, pictures of the screen, names of buttons, windows and open apps, and the instructions and facts that fit.",
         ),
         ...(companies.length
           ? companies.map((c) => row(c.company, how(c)))

@@ -174,7 +174,9 @@ test("SHW-10 “where is…” never scrolls or opens anything, it names how to 
 test("SHW-7 the marks go as soon as the screen is no longer the same", async (t) => {
   clock(t);
   let isOld = false;
-  const s = start({ answers: { eyes: { changed: () => isOld } } });
+  const s = start({
+    answers: { eyes: { same: (_, places) => places.map(() => !isOld) } },
+  });
   s.show.mark("a", point, place(10, 10, 20, 20));
   await pass(t, 5000);
   assert.equal(s.marks().length, 1);
@@ -188,7 +190,7 @@ test("SHW-7 if nobody can say whether the screen is the same, the marks go", asy
   clock(t);
   for (const what of [{ never: true }, { fails: "gone" }]) {
     const s = start();
-    s.eyes.next("changed", what);
+    s.eyes.next("same", what);
     s.show.mark("a", point, place(10, 10, 20, 20));
     await pass(t, 3500);
     assert.equal(s.marks().length, 0, JSON.stringify(what));
@@ -197,7 +199,9 @@ test("SHW-7 if nobody can say whether the screen is the same, the marks go", asy
 
 test("SHW-7 marks of a new picture are watched too, and the old ones go alone", async (t) => {
   clock(t);
-  const s = start({ answers: { eyes: { changed: (id) => id === 7 } } });
+  const s = start({
+    answers: { eyes: { same: (id, places) => places.map(() => id !== 7) } },
+  });
   s.show.mark("a", point, place(10, 10, 20, 20));
   const next = place(50, 10, 20, 20);
   s.show.mark(
@@ -212,6 +216,19 @@ test("SHW-7 marks of a new picture are watched too, and the old ones go alone", 
   assert.deepEqual(
     s.marks().map((m) => m.label),
     ["New"],
+  );
+});
+
+test("SHW-7 of several marks only the one goes whose own thing changed", async (t) => {
+  clock(t);
+  const same = (_, places) => places.map((p) => p.x > 40);
+  const s = start({ answers: { eyes: { same } } });
+  s.show.mark("a", { ...point, label: "Old" }, place(10, 10, 20, 20));
+  s.show.mark("a", { ...point, label: "Still there" }, place(90, 10, 20, 20));
+  await pass(t, 1000);
+  assert.deepEqual(
+    s.marks().map((m) => m.label),
+    ["Still there"],
   );
 });
 
@@ -255,6 +272,17 @@ test("SHW-4 the words stay on the screen and off the marked thing", () => {
         assert.ok(at.y >= 0 && at.y + at.h <= room.h, `${tool} ${x} ${y}`);
         assert.ok(isFree(at, box), `${tool} ${x} ${y} covers its thing`);
       }
+});
+
+test("SHW-4 a circle around a name hugs it and cuts through nothing beside it", () => {
+  const name = { x: 300, y: 200, w: 180, h: 18 };
+  const { draw, area } = shape({ tool: "circle", box: name }, room);
+  assert.equal(draw.round, area.h / 2, "round at both ends");
+  assert.ok(area.x < name.x && area.x + area.w > name.x + name.w);
+  assert.ok(area.h <= name.h + 16, "the lines above and below stay free");
+  // What is about as high as wide gets a real circle.
+  const icon = shape({ tool: "circle", box: { ...thing, w: 30 } }, room).draw;
+  assert.equal(icon.kind, "ring");
 });
 
 test("SHW-4 words, numbers and notes keep off each other", () => {

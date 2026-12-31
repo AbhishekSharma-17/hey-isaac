@@ -137,6 +137,12 @@ test("an unknown setting or a wrong value is refused", async (t) => {
     theme: ["purple"],
     mode: ["bright"],
     quiet: [0],
+    alwaysAllowed: [
+      [{ kind: "pay", app: "a", name: "A" }],
+      [{ kind: "delete", app: "a" }],
+      [{ kind: "delete", app: "a", name: "A", everywhere: true }],
+      null,
+    ],
     asks: ["always", true, null],
     cursor: ["red", true, null],
     browser: ["safari", null],

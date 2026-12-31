@@ -265,6 +265,7 @@ test("without Ear and Commands the pages still have something to show", async (t
     tools: [],
     allowed: [],
     shortcuts: [],
+    always: [],
   });
   assert.deepEqual(await desk.access(), []);
 });

@@ -4,10 +4,12 @@ const { json } = require("./wire");
 const { headers: bearer } = require("./chat");
 const { services } = require("./models");
 const { Failure } = require("./failure");
-const { speechPrices } = require("./prices");
+const { livePrice, speechPrices } = require("./prices");
 const { scribe } = require("./catalog");
 
 const ms = 30_000; // Ear waits for a shorter time
+// A small question that costs nothing, for each service. See wake().
+const small = { openrouter: "/key", openai: "/models", elevenlabs: "/user" };
 const openaiPath = "/audio/transcriptions";
 
 /** The only path a connection may be asked for sound, or undefined. */
@@ -23,7 +25,25 @@ function speechModels(id) {
     id: model,
     name: scribe.find((m) => m.id === model)?.name ?? model,
     usdPerHour: Math.round(perMinute * 6000) / 100,
+    ...(livePrice(id, model).isByTime && { isByTime: true }),
   }));
+}
+
+const keyFor = (line) =>
+  services[line.id]?.speechOnly ? { "xi-api-key": line.key } : bearer(line.key);
+
+/**
+ * After a minute of rest the first sentence takes a second longer, because everything has
+ * to be opened again. This does it while the user still speaks. Nobody waits for it.
+ */
+async function wake({ request, line }) {
+  if (!Object.hasOwn(small, line.id)) return;
+  const answer = await request(line.base + small[line.id], {
+    headers: keyFor(line),
+    redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  });
+  await answer.arrayBuffer(); // or the connection stays busy
 }
 
 /** listen({ request, line, path, form, signal }) -> { answer, chargedUsd? } */
@@ -32,9 +52,7 @@ async function listen({ request, line, path, form, signal }) {
   const answer = await json({
     request,
     url: line.base + path,
-    headers: services[line.id]?.speechOnly
-      ? { "xi-api-key": line.key }
-      : bearer(line.key),
+    headers: keyFor(line),
     form,
     service: line.name,
     signal,
@@ -44,4 +62,4 @@ async function listen({ request, line, path, form, signal }) {
   return { answer, ...(Number.isFinite(cost) && { chargedUsd: cost }) };
 }
 
-module.exports = { listen, speechModels };
+module.exports = { listen, speechModels, wake };

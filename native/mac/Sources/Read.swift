@@ -118,6 +118,13 @@ enum Reader {
         let a = NSRunningApplication(processIdentifier: pid)
         return ["pid": Int(pid), "name": a?.localizedName ?? Guard.program(pid) ?? "", "bundle": a?.bundleIdentifier ?? ""]
     }
+    /// The one that the app works in, or the one that lies exactly there.
+    static func window(_ pid: pid_t, at place: CGRect?) throws -> AXUIElement {
+        guard let place else { return try window(pid) }
+        let near = { (r: CGRect) in max(abs(r.minX - place.minX), abs(r.minY - place.minY), abs(r.width - place.width), abs(r.height - place.height)) <= 2 }
+        guard let w = AX.elements(AX.app(pid), kAXWindowsAttribute).first(where: { AX.frame($0).map(near) ?? false }) else { throw Fault.missing("the app has no window there") }
+        return w
+    }
     static func window(_ pid: pid_t) throws -> AXUIElement {
         let app = AX.app(pid); var (v, err) = AX.raw(app, kAXFocusedWindowAttribute)
         if err == .cannotComplete { (v, err) = AX.raw(app, kAXFocusedWindowAttribute) } // an app is silent for 0.25 s while a dialog closes
@@ -198,7 +205,7 @@ enum Reader {
         let wantCovered = asked == nil ? try call.p.bool("covered") ?? false : false
         if let asked, asked.count > 20 { throw Fault.bad("'covered' takes at most 20 at once") }
         let waited = wake(pid, call), t0 = ticks()
-        let w = try window(pid), about = Info.read(w)
+        let w = try window(pid, at: try call.p.rect("at")), about = Info.read(w)
         if about.error != .success { throw Fault.timeout("the app did not answer") }
         let screens = Screens.all().reduce(CGRect.null) { $0.union($1.frame) }
         let shown = Guard.isDock(pid) ? screens : about.frame.intersection(screens)       // its menus open above it

@@ -235,7 +235,9 @@ test("SHW-11 a straight line stays straight", async (t) => {
 test("SHW-11 a sketch goes with its window, with its answer and with “clear”", async (t) => {
   clock(t);
   let isOld = false;
-  const s = start({ answers: { eyes: { changed: () => isOld } } });
+  const s = start({
+    answers: { eyes: { same: (_, places) => places.map(() => !isOld) } },
+  });
   const again = () => s.show.mark("a", sketch, area(10, 10, 200, 100));
   again();
   again();

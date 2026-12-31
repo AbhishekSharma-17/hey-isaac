@@ -163,6 +163,50 @@ test("EYE-1 a window that lies over all of the one in front is what is seen", as
   assert.ok(names.includes("OK") && !names.includes("Save"), String(names));
 });
 
+test("EYE-1 the second window of the app in front is seen too", async () => {
+  const words = [word("Allow this?", 700, 440)];
+  const all = wide({ words }, { over: [win(100, { ...ask, id: 2 })] });
+  const { read } = all.c;
+  all.c.read = async (pid, options) => {
+    const seen = await read(pid, options);
+    return options.at?.x === ask.x
+      ? {
+          ...seen,
+          window: { ...ask, id: 2, title: "Question" },
+          controls: [ok],
+        }
+      : seen;
+  };
+  const view = await all.eyes.capture();
+  assert.match(shows(view), /Allow this/);
+  assert.ok(view.controls.some((c) => c.name === "OK"));
+  assert.ok(view.controls.some((c) => c.name === "Save"));
+});
+
+test("EYE-6 the names of the other open apps and of the menu bar icons are told", async () => {
+  const all = besides(wide({}, { over: [win(2, ask)] }), {
+    window: { ...ask, id: 2, title: "Update", modal: false },
+  });
+  all.c.apps.list = async () => [
+    { pid: 100, name: "Demo" },
+    { pid: 40, name: "Music" },
+    { pid: 2, name: "Updater" },
+    { name: "Not open" },
+  ];
+  all.c.supports = () => true;
+  all.c.icons = { list: async () => [{ pid: 50, name: "A VPN" }] };
+  const view = await all.eyes.capture();
+  assert.deepEqual(view.apps, [
+    { name: "Updater", window: "Update" },
+    { name: "Music" },
+  ]);
+  assert.deepEqual(view.icons, ["A VPN"]);
+  assert.equal(view.own, undefined);
+  // The picture doesn't wait for them, and goes without them.
+  all.c.apps.list = () => new Promise(() => {});
+  assert.ok((await all.eyes.capture()).picture);
+});
+
 test("EYE-3 another window stays black if it wasn’t read or could show a password", async () => {
   const words = [word("Update ready", 700, 440)];
   for (const more of [
@@ -174,13 +218,20 @@ test("EYE-3 another window stays black if it wasn’t read or could show a passw
     { app: { pid: 2, name: "1Password", bundle: "com.1password.1password" } },
     { app: { pid: 2, name: "Chrome", bundle: "com.google.Chrome" } }, // no address
     { webAreas: [{ ...ask, url: "https://vault.bitwarden.com/" }] },
-    { window: { ...ask, x: 0, id: 2, title: "", modal: false } }, // another one
+    { window: { ...ask, x: 0, id: 2, title: "Private", modal: false } }, // another one
   ]) {
-    const { eyes } = besides(wide({ words }, { over: [win(2, ask)] }), more);
+    const all = besides(wide({ words }, { over: [win(2, ask)] }), {
+      window: { ...ask, id: 2, title: "Private", modal: false },
+      ...more,
+    });
+    all.c.apps.list = async () => [{ pid: 2, name: "Other" }];
+    const { eyes } = all;
     const view = await eyes.capture();
     const what = JSON.stringify(more);
     assert.doesNotMatch(shows(view), /Update ready/, what);
     assert.ok(!view.controls.some((c) => c.name === "OK"), what);
+    // Its title is a part of it.
+    assert.ok(!JSON.stringify(view.apps ?? []).includes("Private"), what);
   }
 });
 
@@ -261,6 +312,10 @@ test("LOC-4 a place counts while it looks the same, whatever goes on elsewhere",
   const place = { x: 650, y: 350, effect: "none" };
   assert.equal((await eyes.find(place, 1, "act")).by, "pixels");
   assert.equal((await eyes.find(place, 1, "act")).none, "unsure");
+  // Of several marks only the one goes whose thing changed (SHW-7).
+  c.next("capture", shot(200, 600));
+  const marked = [1000, 650, 200].map((x) => ({ x, y: 600, w: 60, h: 20 }));
+  assert.deepEqual(await eyes.same(1, marked), [false, true, false]);
 });
 
 test("EYE-3 the desktop needs no question, also with a program’s dialog over it", async () => {

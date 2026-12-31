@@ -71,6 +71,7 @@ const shows = {
   runs: ["costs", "playbooks", "memory", "recordings"],
   recordings: ["recordings", "recording", "playbooks"],
   picturesOfApps: ["privacy"],
+  alwaysAllowed: ["commands"],
   shortcuts: ["shortcuts"],
   speechModel: ["voice"],
   models: ["ai", "voice", "privacy"],

@@ -46,12 +46,24 @@ The time is the median. Each job ran only once per row, so read this as a direct
 | **Nemotron 3.5 ASR 0.6B** | On your Mac | Privacy, no internet, English and Hindi         | Free. 751 MB to download, 320 MB of memory, Apple silicon only             |
 | **Whisper base**          | On your Mac | Already there. Short requests in English        | Free                                                                       |
 
+### Live models: the text is there while you speak
+
+These get the sound as you speak, so the text is ready sooner after your last word. They carry the mark **Live** in Settings, with their price. All of them run through your OpenRouter key.
+
+| Model                         | Text after your last word | Price                                                                                                 | What we saw                                                        |
+| ----------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **Inworld STT-1.5 Realtime**  | About 0.6 s               | [$0.10 per hour of sound](https://openrouter.ai/inworld/inworld-stt-1.5-realtime)                     | Cheap and good. It misheard “WhatsApp”                             |
+| **ElevenLabs Scribe v3 Live** | About 0.6 s               | [$0.22 per hour](https://openrouter.ai/elevenlabs/scribe-v3-live) while connected, silence counts too | A little better in mixed Hindi and English. It misheard “WhatsApp” |
+| MAI Transcribe 2.5, not live  | About 1.8 s               | $0.10 per hour of sound                                                                               | The fewest mistakes, so it stays our recommendation                |
+
+If a live connection isn’t there or breaks, MAI Transcribe 2.5 reads the finished sentence, so nothing is lost. OpenRouter’s live connection is still a test version. A live model of another family needs a small addition to Isaac first.
+
 ElevenLabs and OpenAI work with their own keys, and OpenRouter offers many more models. A ChatGPT plan has no speech for Isaac, so you need one of the above as well.
 
 - **How we compared:** few sentences, in English, Hindi and mixed, spoken by computer voices. Your own voice may give another result.
 - **A service gets your voice, a model on your Mac doesn’t.** The Voice page always says which one is in use.
 - **Keep a model on the Mac even with a service.** It hears “stop” without waiting, and it lets Isaac start to think at your first pause.
-- **Isaac sends a sentence when you have finished it.** Services that write along while you speak aren’t supported yet.
+- **Other services get a sentence when you have finished it**, a live one gets it while you speak.
 
 ## Settings that matter
 
@@ -74,12 +86,12 @@ ElevenLabs and OpenAI work with their own keys, and OpenRouter offers many more 
 
 ## If something is slow or wrong
 
-| What you see                                    | Try                                                                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| The first sentence takes long, later ones don’t | Nothing is wrong. The first request to a speech service took 1.5 to 3 s in our tests, later ones about 0.9 s |
-| It mishears names or short words                | Another speech model, and one language instead of several                                                    |
-| It gives up on longer jobs                      | A stronger model for Deep, or Thinking on Thorough                                                           |
-| The ChatGPT plan reaches its limit              | Turn the faster lane off, or choose what takes over under AI, “When your ChatGPT plan is used up”            |
-| It answers people who aren’t talking to it      | Turn the decision model on, or the microphone off meanwhile                                                  |
+| What you see                                    | Try                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The first sentence takes long, later ones don’t | Nothing is wrong. The first request to a speech service took 1.5 to 3 s in our tests. Isaac now wakes the service when you begin to speak |
+| It mishears names or short words                | Another speech model, and one language instead of several                                                                                 |
+| It gives up on longer jobs                      | A stronger model for Deep, or Thinking on Thorough                                                                                        |
+| The ChatGPT plan reaches its limit              | Turn the faster lane off, or choose what takes over under AI, “When your ChatGPT plan is used up”                                         |
+| It answers people who aren’t talking to it      | Turn the decision model on, or the microphone off meanwhile                                                                               |
 
 Models change quickly. If you find a better mix, tell us in [Issues](https://github.com/AbhishekSharma-17/hey-isaac/issues).

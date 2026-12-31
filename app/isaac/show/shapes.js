@@ -22,6 +22,18 @@ const holds = (a, b) =>
   a.x <= b.x && a.y <= b.y && right(a) >= right(b) && bottom(a) >= bottom(b);
 const within = (value, low, high) => Math.max(low, Math.min(value, high));
 
+/** On the edge of the screen half of the line would be missing. */
+function onScreen(area, room) {
+  const x = Math.max(2, area.x);
+  const y = Math.max(2, area.y);
+  return {
+    x,
+    y,
+    w: Math.min(room.w - 2, right(area)) - x,
+    h: Math.min(room.h - 2, bottom(area)) - y,
+  };
+}
+
 /** The round line around a box: every corner lies just inside it. */
 function ellipse(box, least) {
   const { x, y } = middle(box);
@@ -121,21 +133,19 @@ function shape({ tool, box, to, line, loose }, room) {
     const e = ellipse(box, 30);
     return { draw: { kind: "ring", loose: true, ...e }, area: boxOf(e) };
   }
+  // A real circle around a wide text would go through everything above and below it.
+  const isWide = Math.max(box.w / (box.h || 1), box.h / (box.w || 1)) > 2.2;
+  if (tool === "circle" && isWide) {
+    const area = onScreen(grow(box, AIR + 3), room);
+    const round = Math.min(area.w, area.h) / 2;
+    return { draw: { kind: "box", ...area, round }, area };
+  }
   if (tool === "circle") {
     const e = ellipse(box, 14);
     return { draw: { kind: "ring", ...e }, area: boxOf(e) };
   }
   if (tool === "box" || tool === "step") {
-    // On the edge of the screen half of the line would be missing.
-    const out = grow(box, AIR);
-    const x = Math.max(2, out.x);
-    const y = Math.max(2, out.y);
-    const area = {
-      x,
-      y,
-      w: Math.min(room.w - 2, right(out)) - x,
-      h: Math.min(room.h - 2, bottom(out)) - y,
-    };
+    const area = onScreen(grow(box, AIR), room);
     return { draw: { kind: "box", ...area }, area };
   }
   if (tool === "underline") {

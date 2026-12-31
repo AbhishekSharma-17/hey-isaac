@@ -8,6 +8,8 @@ Isaac has no numbered releases yet. This is what changed at the end of December 
 - **One model is enough.** GPT-6.1 Terra is the automatic choice for a ChatGPT plan, for quick steps and big jobs. The decision model is optional and off at the start.
 - **A faster lane** for ChatGPT plans, and a connection to OpenAI that stays open between questions.
 - **Quick steps leave thinking out** where the model allows it. Big jobs still get it.
+- **Live speech models.** Two models that write along while you speak, marked “Live” in Settings, with their price. In our tests the text was there 0.6 s after the last word instead of 1.8 s.
+- **A sentence ends in a loud room too.** Music or another voice no longer keeps it open.
 - **Simple commands need no AI**: click a name, open any app, scroll to the end.
 - **Several things from one look**, such as closing three tabs, without a new thought for each.
 
@@ -25,7 +27,15 @@ Isaac has no numbered releases yet. This is what changed at the end of December 
 - **Hands-free**, if you want it: whole jobs without questions, except before it pays, deletes, agrees to terms or needs a password.
 - **Its own cursor**, in the colours of your theme, that says what it does.
 - **It draws**, and drags files between apps.
-- **It sees every visible window**, not only the one in front.
+- **It sees every visible window**, also a second one of the same app, and knows which apps are open and which icons are in the menu bar.
+- **It sees its own browser**, also while that window is behind another. “Close this pop-up” works there too.
+- **Exact marks.** Boxes and circles hug the thing you name, arrows point at it, and a mark stays until that very place changes.
+
+## Fewer questions
+
+- **Always allow**, beside Allow once. Not for payments, administrator rights, passwords and terminal commands.
+- **A yes is never lost** when something else happens at the same moment.
+- **Codes:** say the one you received, and Isaac types it, also into six single boxes.
 
 ## Logins
 

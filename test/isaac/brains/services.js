@@ -279,6 +279,7 @@ async function brainsWith(
     createBrains({
       request: net.request,
       storage: more.storage ?? storage,
+      openSocket: more.openSocket,
       openPage: more.openPage ?? (() => {}),
       folder: where,
       gate,

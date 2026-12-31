@@ -45,13 +45,20 @@ const uses = {
     "windows.list",
     "page.address",
     "apps.front",
+    "apps.list",
+    "icons.list",
   ],
-  gate: functions.filter(
-    (name) =>
-      ![...seeing, "askPermission", "door", "program.startAsAdmin"].includes(
-        name,
-      ),
-  ),
+  gate: [
+    ...functions.filter(
+      (name) =>
+        ![...seeing, "askPermission", "door", "program.startAsAdmin"].includes(
+          name,
+        ),
+    ),
+    "icons.list",
+    "icons.menu",
+    "files.binAsks",
+  ],
   tasks: [
     "apps.list",
     "pauseWindow.show",
@@ -93,9 +100,9 @@ function only(computer, names) {
 
 /** What each part may do with Isaac's own browser. Only the gate can act in it. */
 const inBrowser = {
-  gate: ["read", "text", "tabs", "show", "act", "on"],
-  eyes: ["capture", "find", "text"],
-  tasks: ["on"],
+  gate: ["read", "text", "tabs", "show", "shown", "act", "on"],
+  eyes: ["capture", "find", "text", "shown", "same"],
+  tasks: ["on", "shown"],
 };
 /** Only the gate can have a login filled in. */
 const withLogins = {

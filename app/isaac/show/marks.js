@@ -7,8 +7,15 @@ const { calm, placed } = require("./sketch");
 const LOOK_EVERY = 400; // ms between two looks if the screen is still the same
 const LOOK_LIMIT = 3000; // without an answer by then, nobody knows, so they go
 const ALONE = 30_000; // ms for a mark whose answer has no text to close
+const NEAR = 4; // points around a thing that belong to it
 const NAME = 40; // characters of a name in a message
 
+const around = ({ x, y, w, h }) => ({
+  x: x - NEAR,
+  y: y - NEAR,
+  w: w + 2 * NEAR,
+  h: h + 2 * NEAR,
+});
 const aims = (m) =>
   m.ref != null || m.words != null || m.x != null || m.points != null;
 const short = (text) =>
@@ -35,7 +42,7 @@ const within = (ms, promise, wait) =>
   Promise.race([promise, wait(ms).then(() => Promise.reject(Error("late")))]);
 
 /**
- * eyes: changed(frameId), latest(). displays(): the displays now.
+ * eyes: same(frameId, [area]), latest(). displays(): the displays now.
  * draw(list): every mark on the screen, each time something is different.
  * say(answerId, text): beside the answer. isShown(answerId): can the user close it?
  */
@@ -51,21 +58,28 @@ function createMarks({ eyes, displays, draw, say, isShown, wait, now }) {
     draw(marks);
   }
   const frames = () => [...new Set(marks.map((m) => m.frameId))];
-  async function isOld(frameId) {
+  /** The marks whose thing no longer looks as it did. Elsewhere the screen may go on. */
+  async function oldOnes(frameId) {
+    const mine = marks.filter((m) => m.frameId === frameId && m.box);
+    const places = mine.flatMap((m) => [m.box, m.to ?? m.box].map(around));
+    if (!mine.length) return [];
     try {
-      return (await within(LOOK_LIMIT, eyes.changed(frameId), wait)) !== false;
+      const same = await within(LOOK_LIMIT, eyes.same(frameId, places), wait);
+      return mine.filter((_, i) => !same[2 * i] || !same[2 * i + 1]);
     } catch {
-      return true;
+      return mine;
     }
   }
-  /** While there are marks: is the screen still the one they were made for? */
+  /** While there are marks: are the things still there? */
   async function watch() {
     if (isWatching) return;
     isWatching = true;
     while (marks.length) {
       const started = now();
-      for (const frameId of frames())
-        if (await isOld(frameId)) keep((m) => m.frameId !== frameId);
+      for (const frameId of frames()) {
+        const old = await oldOnes(frameId);
+        keep((m) => !old.includes(m));
+      }
       keep((m) => now() - m.at < ALONE || isShown(m.answerId));
       // A slow look must not keep the computer busy.
       if (marks.length) await wait(Math.max(LOOK_EVERY, 2 * (now() - started)));

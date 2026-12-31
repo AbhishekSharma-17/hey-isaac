@@ -212,6 +212,10 @@ const loginResult = one(
   "needs_user",
 );
 const question = {
+  // What “always” would cover, if the gate offers it (hands/lasting.js)
+  always: maybe(
+    shape({ kinds: list(words), app: words, name: words, site: maybe(words) }),
+  ),
   taskId: maybe(words), // left out for a caller's first request or a setting
   kind: one(
     "pay",
@@ -247,7 +251,13 @@ const question = {
 const messages = {
   // Ear and Calls -> Tasks
   SpeechStarted: shape({ utteranceId: words, at: number }),
-  Partial: shape({ utteranceId: words, text, at: number }),
+  // open: somebody is still speaking, so the words are there to be shown and not to be used
+  Partial: shape({
+    utteranceId: words,
+    text,
+    at: number,
+    open: maybe(flag),
+  }),
   Final: also(
     shape({
       utteranceId: words,
@@ -367,6 +377,10 @@ const messages = {
     where: one("screen", "browser"),
     controls: list(control),
     complete: flag, // false: the window has more controls than the list
+    // For the screen, by their names. window: the title, if one can see it
+    apps: maybe(list(shape({ name: words, window: maybe(text) }))), // the other open ones
+    icons: maybe(list(words)), // programs with an icon at the right end of the menu bar
+    own: maybe(shape({ title: text, page: maybe(words) })), // Isaac's own browser is open, but not in the picture
   }),
   Held: shape({
     // password: it may show one that was just filled in, so the task pauses

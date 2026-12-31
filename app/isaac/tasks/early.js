@@ -32,9 +32,11 @@ function createEarly(desk, inputOf) {
 
   function look() {
     // An app that nobody allowed yet is asked for only once there is a task.
-    const seen = quietly(() => eyes.capture({ mayAsk: false }));
+    const place = desk.lookedAt();
+    const where = place === "browser" && { where: "browser" };
+    const seen = quietly(() => eyes.capture({ mayAsk: false, ...where }));
     const view = seen.then((v) => (v && !v.held ? v : null));
-    return { at: Date.now(), view };
+    return { at: Date.now(), place, view };
   }
   function drop(sentence) {
     sentence.thought?.stop.abort();
@@ -72,7 +74,8 @@ function createEarly(desk, inputOf) {
       const input = inputOf({ id, epoch: 0, text, view });
       return brains.think(role, input, { signal, ahead: true });
     });
-    return { id, role, stop, reply, letters: letters(text) };
+    const { place } = picture;
+    return { id, role, stop, reply, place, letters: letters(text) };
   }
 
   /** What is there for the task with these words: { picture?, thought? }. */

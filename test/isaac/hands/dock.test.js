@@ -79,6 +79,60 @@ test("SAF-1 emptying the bin from the Dock’s menu still asks", async () => {
   }
 });
 
+// The Finder shows its own question first, and the button there is the one that deletes.
+for (const [asks, kinds] of [
+  [true, []],
+  [false, ["delete"]],
+  [undefined, ["delete"]], // nobody could tell
+])
+  test(`SAF-1 the way to the Finder’s question about the Bin is ${asks ? "free" : "asked about, as it won’t ask"} (${asks})`, async () => {
+    const ways = [
+      [
+        { role: "menu item", name: "Empty Bin" },
+        { action: "press", ref: 1 },
+      ],
+      [undefined, { action: "press_keys", text: "primary+shift+backspace" }],
+      [
+        undefined,
+        { action: "choose_menu", input: { path: ["Finder", "Empty Bin…"] } },
+      ],
+    ];
+    for (const [control, step] of ways) {
+      const s = control
+        ? docked({ ref: "m", ...control })
+        : setup({ app: finder, answer: "no" });
+      s.mac.files = { ...s.mac.files, binAsks: async () => asks };
+      await s.perform({ ...step, effect: "delete" });
+      assert.deepEqual(
+        s.asked.map((q) => q.kind),
+        kinds,
+        step.action,
+      );
+    }
+  });
+
+test("SAF-1 the last press on “Empty Bin”, and the key that skips the Finder’s question, are asked about", async () => {
+  const dialog = setup({
+    app: finder,
+    answer: "no",
+    window: { title: "", modal: true },
+    controls: [{ ref: "b", role: "button", name: "Empty Bin", ...place }],
+  });
+  const quick = setup({ app: finder, answer: "no" });
+  for (const s of [dialog, quick])
+    s.mac.files = { ...s.mac.files, binAsks: async () => true };
+  await dialog.perform({ action: "press", ref: 1 });
+  await quick.perform({
+    action: "press_keys",
+    text: "primary+alt+shift+backspace",
+  });
+  for (const s of [dialog, quick])
+    assert.deepEqual(
+      s.asked.map((q) => q.kind),
+      ["delete"],
+    );
+});
+
 test("ACT-2 any other drag still stays inside its window", async () => {
   const s = setup({
     app: finder,

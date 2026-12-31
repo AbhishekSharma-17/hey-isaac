@@ -293,6 +293,16 @@ function createBrowser({
       if (!isOn) return live?.window.hide();
       (await open()).window.show();
     },
+    shown() {
+      const { window, active } = live ?? {};
+      if (!active || !window.isShown()) return null;
+      return {
+        isFront: window.isFront(),
+        title: active.title(),
+        page: active.url(),
+        area: window.pageArea(),
+      };
+    },
     clear,
     async capture(left = 2) {
       const now = await open();
@@ -311,6 +321,8 @@ function createBrowser({
     },
     find: async (target, frameId, use) =>
       live ? live.look.find(target, frameId, use) : { none: "gone" },
+    same: async (frameId, places) =>
+      live ? live.look.same(frameId, places) : places.map(() => false),
     /** What the gate needs to judge a step, in the words of computer.read. */
     async read({ covered = [] } = {}) {
       const now = await open();

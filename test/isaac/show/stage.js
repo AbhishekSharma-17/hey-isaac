@@ -25,7 +25,11 @@ function stage({ settings = {}, answers = {} } = {}) {
       mic: (on) => ({ on, ...(!on && { reason: "user" }) }),
       ...answers.ear,
     }),
-    eyes: pretend("eyes", { latest: null, changed: false, ...answers.eyes }),
+    eyes: pretend("eyes", {
+      latest: null,
+      same: (_, places) => places.map(() => true),
+      ...answers.eyes,
+    }),
     brains: pretend("brains", {
       cost: { usd: 0.031, unknown: 0, planCalls: 0 },
       ...answers.brains,

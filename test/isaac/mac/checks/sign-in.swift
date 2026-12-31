@@ -19,5 +19,8 @@ func checkSignIn() {
     // Before any login was filled in, nothing is held back and nothing is black.
     check("a box for the user", ["Email", "User name", "Mobile number", " loginUserId"].allSatisfy(SignInRules.isForUser) && !["Company ID", "Customer", "Branch"].contains(where: SignInRules.isForUser))
     check("nothing to hide yet", SignIn.shared.mayLeave(app: nil, at: Date().timeIntervalSince1970 * 1000, texts: ["anything"]) && SignIn.shared.areas(until: ticks() + 1) == [])
+    let page = CGRect(x: 0, y: 34, width: 1710, height: 980), list = CGRect(x: 571, y: 467, width: 303, height: 200), other = CGRect(x: 90, y: 90, width: 900, height: 700)
+    check("a list of suggestions is no window", SignInRules.isTop(page, shown: [list, page], listed: [page]))
+    check("another window of the browser is one", !SignInRules.isTop(page, shown: [other, page], listed: [page, other]) && !SignInRules.isTop(page, shown: [], listed: [page]))
     check("a program that is no browser", Browsers.way(getpid()) == nil && Browsers.way(1) == nil)
 }

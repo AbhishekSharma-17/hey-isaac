@@ -114,7 +114,8 @@ const act = {
 };
 const marking = (tools, more) => ({
   name: "mark",
-  description: "Draw up to 6 marks on the screen. Marks never click.",
+  description:
+    "Draw up to 6 marks on the screen: box, circle, arrow, underline, highlight, point, or numbered steps. For a name or other text: words, exactly as it stands there, with x and y too. For a control: ref. For a picture or an area: x and y of its top left corner, x2 and y2 of its bottom right. Isaac finds the exact edges. Marks never click.",
   schema: several(
     item(
       {

@@ -1,10 +1,16 @@
 // Where speech becomes text: on this computer, or at a provider (MIC-4). A provider
 // gets nothing before the user chooses one of its models or presses Test then.
+// Most cost for each hour of speech. Some that write along cost while they are connected.
 const hourly = (model) =>
   model?.usdPerHour === 0
     ? tr("free")
     : model?.usdPerHour
-      ? tr("{price} an hour", { price: money(model.usdPerHour) })
+      ? tr(
+          model.isByTime
+            ? "{price} an hour while connected, silence too"
+            : "{price} an hour of speech",
+          { price: money(model.usdPerHour) },
+        )
       : tr("price unknown");
 
 async function saveSpeech(next) {
@@ -52,6 +58,7 @@ function inUse({ speech, hears, services, usable }) {
       ),
       speech ? hourly(known) : tr("Free. Your voice stays here."),
       badge(tr("Active"), "ok"),
+      speech?.live && badge(tr("Live"), "ok"),
       does("sec.sm", tr("Test"), async () => notice(await test(), "ok"), {
         id: "test-speech",
         working: tr("Testing…"),
@@ -65,6 +72,15 @@ function inUse({ speech, hears, services, usable }) {
         tr(
           "{model} on this computer still listens for “Stop” and “Pause”, and takes over when {name} can’t be reached.",
           { model: usable.name, name: hears },
+        ),
+      ),
+    speech?.live &&
+      h(
+        "p.note",
+        null,
+        tr(
+          "It writes along while you speak. If the live connection isn’t there, {name} reads the finished sentence with MAI-Transcribe 2.5.",
+          { name: hears },
         ),
       ),
   );
@@ -107,12 +123,19 @@ function serviceGroup({ id, name }, speech, hasLocal) {
       return (current.lists[id] ??= await ask("speechList", id));
     },
     detail: (m) =>
-      [m.name !== m.id && m.id, m.usdPerHour != null && hourly(m)]
+      [
+        m.live && tr("Live: writes along while you speak"),
+        m.usdPerHour != null && hourly(m),
+        m.name !== m.id && m.id,
+      ]
         .filter(Boolean)
         .join(" · "),
     mayType: () => true,
-    onPick: (model) =>
-      model && model !== used && saveSpeech({ connection: id, model }),
+    onPick(model) {
+      if (!model || model === used) return;
+      const live = current.lists[id]?.find((m) => m.id === model)?.live;
+      saveSpeech({ connection: id, model, ...(live && { live }) });
+    },
   });
   // The search draws this page out of sight, and must not ask a service for that.
   setTimeout(() => list.isConnected && load(used));

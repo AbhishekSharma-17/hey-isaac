@@ -62,6 +62,7 @@ let routes: [String: Route] = [
     "files.find": Route(lane: free, run: Files.find),
     "files.open": Route(lane: free, run: Files.open),
     "files.show": Route(lane: free, run: Files.show),
+    "files.binAsks": Route(lane: free, run: Files.binAsks),
     "tabs.list": Route(lane: byApp, run: Tabs.list),
     "tabs.open": Route(lane: free, run: Files.web),
     "clipboard.info": Route(lane: free, run: Clipboard.info),

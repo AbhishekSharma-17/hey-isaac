@@ -53,6 +53,13 @@ function createWindow({ electron, tr, dress, onDo, onClosed }) {
     if (!win.isDestroyed()) console.error("The browser’s bar:", error);
   });
 
+  // The keyboard went from here to Isaac's bar, so this is still what they look at.
+  let isBehindBar = false;
+  win.on("focus", () => (isBehindBar = false));
+  win.on("blur", () =>
+    setImmediate(() => (isBehindBar = !!BrowserWindow.getFocusedWindow?.())),
+  );
+
   const size = () => {
     const [width, height] = win.getContentSize();
     const top = BAR + (state.note ? NOTE : 0);
@@ -91,6 +98,15 @@ function createWindow({ electron, tr, dress, onDo, onClosed }) {
     show: () => win.showInactive(),
     hide: () => win.hide(),
     isShown: () => win.isVisible() && !win.isMinimized(),
+    /** It has the keyboard, or only Isaac's bar took that from it. */
+    isFront: () =>
+      win.isFocused() || (isBehindBar && !!BrowserWindow.getFocusedWindow?.()),
+    /** Where its page lies on the screen. */
+    pageArea() {
+      const { x, y } = win.getContentBounds();
+      const { y: top, width: w, height: h } = size();
+      return { x, y: y + top, w, h };
+    },
     close() {
       if (!win.isDestroyed()) win.destroy();
     },

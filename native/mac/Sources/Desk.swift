@@ -110,9 +110,18 @@ extension Apps {
         if let error { call.sent = false; throw Fault.failed("macOS did not open it: \((error as NSError).localizedDescription)") }
         return pid
     }
+    /// An app whose windows all lie in the Dock comes to the front without any. A click on its icon would bring one back.
+    static func raise(_ pid: pid_t, _ call: Call) throws {
+        func shows() -> Bool { Guard.windows().contains { $0.pid == pid && $0.layer == 0 } }
+        guard !shows(), let w = AX.elements(AX.app(pid), kAXWindowsAttribute).first(where: { AX.bool($0, kAXMinimizedAttribute) == true }) else { return }
+        try call.mayAct()
+        AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        // It flies up for half a second, and until then it is neither whole nor in its place.
+        if Act.until(call, 20, 50, { AX.bool(w, kAXMinimizedAttribute) == false && shows() }) { pause(400) }
+    }
     /// Opening worked. Whether the app also came to the front is told, not guessed.
     static func after(_ call: Call, _ pid: pid_t) throws -> J {
-        if AXIsProcessTrusted(), (try? Guard.check(pid)) != nil { try? bringForward(pid, call) }
+        if AXIsProcessTrusted(), (try? Guard.check(pid)) != nil { try? bringForward(pid, call); try? raise(pid, call) }
         return ["status": "done", "via": "system", "pid": Int(pid), "front": front() == pid]
     }
 }
@@ -285,6 +294,13 @@ enum Files {
         let url = try file(call); try call.mayAct(); call.sent = true
         try onMain { NSWorkspace.shared.activateFileViewerSelecting([url]) }
         return ["status": "done", "via": "system"]
+    }
+    /// Will the Finder ask before it empties the Bin? The user can switch that off in its settings.
+    static func binAsks(_ call: Call) -> J {
+        let finder = "com.apple.finder" as CFString
+        CFPreferencesAppSynchronize(finder)
+        let on = CFPreferencesCopyAppValue("FinderWarnOnEmptyTrash" as CFString, finder)
+        return ["asks": on == nil || (on as? Bool) == true]
     }
     /// A web address in the normal browser or in `app`.
     static func web(_ call: Call) throws -> J {

@@ -27,6 +27,7 @@ function createKeyJudge({
   letOut,
   press,
   notSecret,
+  finderAsks,
   isCopy,
   keepInside,
   nameOf,
@@ -246,6 +247,15 @@ function createKeyJudge({
           ? { ...none, foreign: true }
           : { ...base, kinds: ["unclear"] };
       case "erase":
+        // Primary, Shift and Backspace empty the Bin. With Alt too, nobody asks.
+        if (
+          !writing &&
+          app.kind === "files" &&
+          !facts.window.modal &&
+          [...chord.mods].sort().join() === "cmd,shift" &&
+          (await finderAsks())
+        )
+          return { ...none, sure: true };
         return writing ? none : { ...base, kinds: ["delete"] };
       case "space":
         // Space presses what has the cursor. Without that it only scrolls.

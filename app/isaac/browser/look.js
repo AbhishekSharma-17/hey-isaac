@@ -1,7 +1,7 @@
 // The browser as Eyes sees it: the message View with its picture, and the exact
 // place of what a model names. It uses the same finder as the screen.
 const areas = require("../eyes/areas");
-const { isSame } = require("../eyes/compare");
+const { isSame, sameParts } = require("../eyes/compare");
 const { createFinder, isUnmoved, none } = require("../eyes/find");
 const { isPassword, isPrivatePage } = require("../eyes/private");
 const { toControl } = require("../eyes/control");
@@ -19,6 +19,14 @@ const isPrivate = ({ url, addresses }) =>
   [url, ...addresses].some((a) => a && isPrivatePage(a));
 const hold = (held, message) => ({ held, message });
 const plain = (text) => text.normalize("NFKC").toLowerCase().trim();
+const LINE = 60; // points. A text that is higher has several lines
+/** About where these words stand in a line of text. In more lines nobody knows. */
+function partOf(text, from, words) {
+  const all = plain(text.text).length;
+  if (text.h > LINE || !all) return text;
+  const x = text.x + (text.w * from) / all;
+  return { ...text, x, w: (text.w * words.length) / all };
+}
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const place = ({ x, y, w, h }) => [x, y, w, h].map(Math.round);
@@ -130,14 +138,34 @@ function createLook({ current, sizeOf, takePicture, app }) {
     return view;
   }
 
+  const pictureOf = async (seen) =>
+    (
+      await takePicture({
+        contents: current().contents,
+        area: seen.area,
+        black: async () => seen.black,
+      })
+    ).picture;
+
+  async function samePlaces(frame, places) {
+    const seen = await look();
+    if (!frame || seen.page !== frame.page) return places.map(() => false);
+    const parts = places.map((p) => areas.toPicture(frame, p));
+    return sameParts(frame.picture, await pictureOf(seen), undefined, parts);
+  }
+
   const sight = {
     look,
     /** The words as the page itself has them, so no picture has to be read. */
     findWords: async ({ texts, area }, words, box = area) =>
       texts
         .filter((t) => areas.touches(t, box))
-        .filter((t) => plain(t.text).includes(plain(words)))
-        .map((t) => ({ ...t, sure: 1 })),
+        .flatMap((t) => {
+          const from = plain(t.text).indexOf(plain(words));
+          return from < 0
+            ? []
+            : [{ ...partOf(t, from, plain(words)), sure: 1 }];
+        }),
     inWindow: async (now, { area }) => {
       const part = areas.partIn(now, area);
       return part && { ...part, cover: now.isFree ? null : "same" };
@@ -157,13 +185,9 @@ function createLook({ current, sizeOf, takePicture, app }) {
     changed: async (frame) => {
       const seen = await look();
       if (!isUnmoved(seen, frame)) return true;
-      const { picture } = await takePicture({
-        contents: current().contents,
-        area: seen.area,
-        black: async () => seen.black,
-      });
-      return !isSame(frame.picture, picture);
+      return !isSame(frame.picture, await pictureOf(seen));
     },
+    same: samePlaces,
     newest: () => newest,
   });
 
@@ -190,6 +214,8 @@ function createLook({ current, sizeOf, takePicture, app }) {
     read,
     text,
     capture,
+    /** For each of these places in the page: does it still look as in that picture? */
+    same: async (frameId, places) => samePlaces(frames.get(frameId), places),
     async find(target, frameId, use) {
       const frame = frames.get(frameId);
       if (!frame) return none("unsure");

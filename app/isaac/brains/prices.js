@@ -77,7 +77,21 @@ const speech = {
     "gpt-4o-transcribe-diarize": 0.006,
     "whisper-1": 0.006,
   },
+  // openrouter.ai, from the page of each model on 2026-12-31
+  openrouter: {
+    "microsoft/mai-transcribe-2.5": 0.1 / 60,
+    "inworld/inworld-stt-1.5-realtime": 0.1 / 60,
+    "elevenlabs/scribe-v3-live": 0.22 / 60,
+    "elevenlabs/scribe-v2-realtime": 0.22 / 60,
+  },
 };
+// These cost from the moment the connection opens, also while nobody speaks.
+const byTime = /^elevenlabs\/scribe-.*(?:live|realtime)$/;
+/** { perHour, isByTime } of a model that writes along, or null if nobody knows. */
+function livePrice(service, model) {
+  const minute = speechPrice(service, model);
+  return minute && { perHour: minute * 60, isByTime: byTime.test(model) };
+}
 /** { model: dollars for a minute } of this service. Empty if nobody knows. */
 const speechPrices = (service) =>
   Object.hasOwn(speech, service) ? speech[service] : {};
@@ -116,4 +130,4 @@ function dollars(usage, at) {
   );
 }
 
-module.exports = { priceOf, dollars, speechPrices };
+module.exports = { priceOf, dollars, livePrice, speechPrices };

@@ -3,6 +3,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { at, button, desk, seen, word } = require("./desk");
 
+const all = { x: 0, y: 0, w: 1000, h: 700 };
+const isSame = async (eyes, id, place = all) =>
+  (await eyes.same(id, [place]))[0];
+
 test("LOC-4 a bare position counts only on the newest, unchanged picture", async () => {
   const start = {
     controls: [button("save", "Save")],
@@ -29,9 +33,11 @@ test("LOC-4 a bare position counts only on the newest, unchanged picture", async
     c.change(change);
     const { none } = await eyes.find(bare, 1, "act");
     assert.equal(none, answer, JSON.stringify(change));
-    assert.equal(await eyes.changed(1), true);
+    // The same goes for a mark there (SHW-7).
+    const there = { x: 560, y: 460, w: 80, h: 80 };
+    assert.equal(await isSame(eyes, 1, there), !answer, JSON.stringify(change));
     c.change(before);
-    assert.equal(await eyes.changed(1), false);
+    assert.equal(await isSame(eyes, 1), true);
   }
   await eyes.capture();
   assert.deepEqual(await eyes.find(bare, 1, "act"), { none: "unsure" });
@@ -53,11 +59,11 @@ test("LOC-4 a newer picture during the check ends an old position", async () => 
 
 test("LOC-4 not knowing counts as changed", async () => {
   const { eyes, c } = await seen({}, { limitMs: 40 });
-  assert.equal(await eyes.changed(5), true);
+  assert.equal(await isSame(eyes, 5), false);
   c.next("capture", { never: true });
-  assert.equal(await eyes.changed(1), true);
+  assert.equal(await isSame(eyes, 1), false);
   c.next("read", { fails: "timeout" });
-  assert.equal(await eyes.changed(1), true);
+  assert.equal(await isSame(eyes, 1), false);
   // A failed look: nobody knows what is there, so no bare position either.
   c.next("read", { fails: "timeout" });
   await eyes.capture();
@@ -87,13 +93,13 @@ test("LOC-4 a blinking cursor is no change, an icon is", async () => {
   });
   c.next("capture", shot(10), shot(50), shot(400));
   await eyes.capture();
-  assert.equal(await eyes.changed(1), false);
-  assert.equal(await eyes.changed(1), true);
+  assert.equal(await isSame(eyes, 1), true);
+  assert.equal(await isSame(eyes, 1), false);
   // Without a way to compare them, other bytes are a change.
   const plain = desk();
   plain.c.next("capture", shot(10), shot(11));
   await plain.eyes.capture();
-  assert.equal(await plain.eyes.changed(1), true);
+  assert.equal(await isSame(plain.eyes, 1), false);
 });
 
 test("LOC-5 doesn't click when number, words and position disagree", async () => {

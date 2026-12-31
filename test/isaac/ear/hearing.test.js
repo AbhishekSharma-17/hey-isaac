@@ -14,6 +14,16 @@ const on = async (options) => {
   await e.hear(silence(400));
   return e;
 };
+/** No service that writes along. */
+const noService = {
+  turn: () => ({
+    isOn: () => false,
+    grow() {},
+    pause() {},
+    more() {},
+    end: async () => null,
+  }),
+};
 const cloud = { speech: { connection: "elevenlabs", model: "scribe_v2" } };
 
 test("MIC-4 sound stays on this computer unless the user chose a service", async () => {
@@ -83,6 +93,101 @@ test("MIC-6 a noisy room and a knock don’t keep a sentence open", async () => 
   await knock.hear(say("send it to"), silence(600), noise(40, 2500));
   await knock.hear(silence(600));
   assert.deepEqual(knock.texts(), ["send it to"]);
+});
+
+/** Music with a beat: loud and nearly silent in turns, but never for long. */
+const music = (ms, level = 1500) =>
+  Array.from({ length: ms / 300 }, () => [
+    ...noise(200, level),
+    ...noise(100, 60),
+  ]).flat();
+
+test("MIC-6 with music in the room a sentence is over when nobody says words any more", async () => {
+  const e = await on();
+  await e.hear(music(3000, 1000), say("send it to"), music(1200, 1000));
+  assert.deepEqual(e.texts(), [], "a pause of up to 1.2 s belongs to it");
+  await e.hear(music(900, 1000));
+  assert.deepEqual(e.texts(), ["send it to"]);
+  const { startedAt, endedAt } = e.all("Final")[0];
+  assert.ok(endedAt - startedAt < 6000);
+  // Half as loud as the voice it takes a second longer to be sure.
+  const loud = await on();
+  await loud.hear(say("send it to"), music(2100));
+  assert.deepEqual(loud.texts(), []);
+  await loud.hear(music(1200));
+  assert.deepEqual(loud.texts(), ["send it to"]);
+});
+
+test("MIC-5 the noise of a room alone is no request, and no service gets it", async () => {
+  const sent = [];
+  const e = await on({
+    settings: { models: cloud },
+    brains: { sound: async (...call) => (sent.push(call), { text: "la la" }) },
+  });
+  await e.hear(music(9000));
+  await e.hear(silence(1300));
+  assert.deepEqual(e.texts(), []);
+  assert.equal(sent.length, 0);
+  assert.equal(e.all("NoWords").length, e.all("SpeechStarted").length);
+});
+
+test("MIC-6 somebody who goes on talking over music isn’t cut off", async () => {
+  const e = await on();
+  const long = "write to anna that we meet on monday";
+  const over = say(long).map((level, i) => level || music(300)[i % 15]);
+  await e.hear(music(1500), over, music(3300));
+  assert.equal(e.texts().length, 1);
+  assert.match(e.texts()[0], /^write.* monday$/);
+});
+
+test("MIC-6 a piece of speech that is read as empty by itself doesn’t cut the sentence", async () => {
+  const e = await on();
+  const long =
+    "open the mail and find the budget file that anna sent me on monday";
+  e.whisper.answers.push("", "");
+  await e.hear(say(long), silence(1300));
+  assert.ok(e.whisper.reads.length > 2, "it was read in between");
+  assert.deepEqual(e.texts(), [long]);
+});
+
+test("MIC-6 a much softer voice in the room doesn’t keep a sentence open", async () => {
+  const e = await on();
+  await e.hear(say("send it to"), noise(1240, 450)); // a seventh as loud
+  assert.deepEqual(e.texts(), ["send it to"]);
+});
+
+test("MIC-5 what a soft voice says right behind a request is no request, but “stop” is", async () => {
+  const behind = async (words, before = "open mail", first = say(before)) => {
+    const e = await on();
+    await e.hear(first, silence(600));
+    e.whisper.answers.push(words, words, words);
+    await e.hear(noise(400, 500), silence(1300));
+    return e.texts();
+  };
+  assert.deepEqual(await behind("the weather today"), ["open mail"]);
+  assert.deepEqual(await behind("stop"), ["open mail", "stop"]);
+  assert.deepEqual(await behind("hey Isaac, scroll down"), [
+    "open mail",
+    "scroll down",
+  ]);
+  // A slammed door is no voice, so it doesn't make the next one a soft one.
+  assert.deepEqual(
+    await behind("scroll down", "", [...noise(400, 9000), ...silence(1300)]),
+    ["scroll down"],
+  );
+});
+
+test("SPD-2 “scroll down” goes out at once and waits for no service", async () => {
+  const sent = [];
+  const e = await on({
+    settings: { models: cloud },
+    brains: { sound: async (...call) => (sent.push(call), { text: "there" }) },
+  });
+  await e.hear(say("scroll down a little"), silence(280));
+  assert.deepEqual(e.texts(), ["scroll down a little"]);
+  assert.equal(sent.length, 0);
+  await e.hear(silence(400), say("scroll down to the prices"), silence(280));
+  assert.equal(e.texts()[1], "there", "anything else is read by the service");
 });
 
 test("MIC-7 going on after a pause is one sentence, with every word once and whole", async () => {
@@ -250,7 +355,8 @@ test("what was heard while the computer played sound is marked", async () => {
   const answers = [true, false, null];
   const hearing = createHearing({
     local: { read: async () => "Allow", hasTime: () => true },
-    cloud: { isChosen: () => false },
+    along: noService,
+    cloud: { wake() {}, isChosen: () => false },
     control: () => null,
     playedBetween: async (from, to) => (
       heard.push([from, to]),
@@ -270,6 +376,7 @@ test("what was heard while the computer played sound is marked", async () => {
       pcm: Buffer,
     });
     s.pcm = () => Buffer.alloc(0);
+    s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);
     await settle();
@@ -286,7 +393,8 @@ test("“Hey Isaac” leaves the text, but the message says that it was there", 
     const got = [];
     const hearing = createHearing({
       local: { read: async () => text, hasTime: () => true },
-      cloud: { isChosen: () => false },
+      along: noService,
+      cloud: { wake() {}, isChosen: () => false },
       control: () => null,
       playedBetween: async () => true,
       language: () => "en",
@@ -297,6 +405,7 @@ test("“Hey Isaac” leaves the text, but the message says that it was there", 
     const s = { id: "s", startedAt: 10, beganAt: 10, endedAt: 20, blocks: [] };
     Object.assign(s, { sound: 20, last: 0, quiet: 60 });
     s.pcm = () => Buffer.alloc(0);
+    s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);
     await settle(20);
@@ -310,7 +419,13 @@ test("a thank-you that only the service heard was a noise in the room", async ()
     const texts = [];
     const hearing = createHearing({
       local: { read: async () => here, hasTime: () => true },
-      cloud: { isChosen: () => true, limit: 1000, read: async () => there },
+      along: noService,
+      cloud: {
+        wake() {},
+        isChosen: () => true,
+        limit: 1000,
+        read: async () => there,
+      },
       control: () => null,
       playedBetween: async () => false,
       language: () => "en",
@@ -320,6 +435,7 @@ test("a thank-you that only the service heard was a noise in the room", async ()
     const s = { id: "s", startedAt: 10, beganAt: 10, endedAt: 20, blocks: [] };
     Object.assign(s, { sound: 20, last: 0, quiet: 60 });
     s.pcm = () => Buffer.alloc(0);
+    s.voice = () => 0;
     hearing.start(s);
     hearing.end(s, false);
     await settle(20);

@@ -6,6 +6,7 @@
 // possible.) What costs money, destroys something, agrees to a contract, runs a
 // program or lets another program in still needs a real click.
 // offers: longer answers the window may show beside “Allow once”.
+// lasting: the user may allow it for good in one app or on one site (lasting.js).
 const never = () => false;
 const always = () => true;
 
@@ -14,11 +15,11 @@ const table = {
   admin: { voice: never, system: true },
   // Pay, delete, accept terms
   pay: { voice: never },
-  delete: { voice: never, free: true },
-  accept: { voice: never, free: true },
+  delete: { voice: never, free: true, lasting: true },
+  accept: { voice: never, free: true, lasting: true },
   // A Shortcut, a command typed into a terminal or an editor, opening a program
   // or a script
-  run: { voice: never },
+  run: { voice: never, lasting: true },
   // Each permission that Claude Code asks for
   code_ask: { voice: never },
   // Another program's first request, and any answer beyond “done” or “not done”
@@ -28,16 +29,16 @@ const table = {
   over_limit: { voice: never, offers: ["today"] },
   // Any command that isn't on the reading list. Those on it aren't asked
   command: { voice: always, offers: ["always"] },
-  record: { voice: always },
-  share: { voice: always },
+  record: { voice: always, lasting: true },
+  share: { voice: always, lasting: true },
   // A download in Isaac's own browser
-  download: { voice: always },
+  download: { voice: always, lasting: true },
   // A web address that SAF-5 doesn't exempt
-  address: { voice: always },
+  address: { voice: always, lasting: true },
   // Pictures of an app that can't be checked
   share_pictures: { voice: always },
-  send: { voice: always },
-  move: { voice: always },
+  send: { voice: always, lasting: true },
+  move: { voice: always, lasting: true },
   // Starting a waiting task changes nothing by itself
   start_waiting: { voice: always },
   // “Allow” plus the site's name, unless “click only” is set in the locked store.
@@ -48,7 +49,7 @@ const table = {
   },
   // Nobody can tell what this step does. If something else is known about it,
   // that is the better question, so it stands at the end
-  unclear: { voice: always },
+  unclear: { voice: always, lasting: true },
 };
 
 // How much Isaac asks is the user's choice (User, 31 Dec 2026). Under “all” it asks
@@ -90,7 +91,8 @@ const strictest = (kinds) => order.find((kind) => kinds.includes(kind)) ?? null;
  */
 function howToAnswer(kind, facts = {}) {
   if (!Object.hasOwn(table, kind)) throw Error("No such question: " + kind);
-  const { voice, system, offers = [] } = table[kind];
+  const { voice, system, lasting } = table[kind];
+  const offers = lasting ? ["always"] : (table[kind].offers ?? []);
   const byWords =
     voice(facts) === true || (facts.handsFree && !!table[kind].free);
   const spoken = !facts.fromTool && byWords;

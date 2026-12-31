@@ -110,7 +110,7 @@ function setup({
   const eyes = pretend("eyes", {
     latest: () => seenAt,
     find,
-    changed: false,
+    same: (_, places) => places.map(() => true),
     text: { text: "the text", whole: true },
     titles: (what, pid, titles) => ({ titles }),
     permission: "ask",

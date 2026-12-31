@@ -63,7 +63,25 @@ function loudness(text) {
   return to <= 100 ? { level: to } : null;
 }
 
+/** “Scroll down a little. Scroll down.” in one breath is one longer scroll, or null. */
+function again(input, language, platform) {
+  const parts = input.split(/[.!?,]\s+(?:and )?/).filter((part) => part.trim());
+  if (parts.length < 2 || !parts.every((part) => /scroll/i.test(part)))
+    return null;
+  const steps = parts.map((part) => local(part, language, platform));
+  const isOne = steps.every(
+    (step) =>
+      step?.action === "scroll" &&
+      step.dy &&
+      Math.sign(step.dy) === Math.sign(steps[0].dy),
+  );
+  const dy = isOne && steps.reduce((sum, step) => sum + step.dy, 0);
+  return isOne ? { ...steps[0], dy } : null;
+}
+
 function local(input, language, platform = process.platform) {
+  const longer = again(input, language, platform);
+  if (longer) return longer;
   const typed = /^type ([\s\S]+)$/i.exec(input.trimStart());
   if (typed && typed[1].trim()) return { action: "type", text: typed[1] };
   const label = /^label ([\s\S]+)$/i.exec(input.trim());

@@ -18,7 +18,7 @@ const {
   isTitle,
   messageBoxes,
 } = require("./facts");
-const { fault } = require("./faults");
+const { fault, within } = require("./faults");
 const { createKeyJudge, lineBreak } = require("./judge-keys");
 const { createOutgoing } = require("./outgoing");
 const { visible } = require("./question");
@@ -54,6 +54,8 @@ const scripts = /^(?:services|scripts?|automation|dienste)$/i;
 // These would press a key, or steer the terminal, instead of being written.
 const steering = /[\u0000-\u0008\u000e-\u001f\u007f-\u0084\u0086-\u009f]/;
 const bin = /trash|\bbin\b|papierkorb|corbeille|papelera|cestino/i;
+const emptiesBin =
+  /^(?:empty (?:the )?(?:bin|trash)|empty|papierkorb (?:ent)?leeren|vider la corbeille|vaciar (?:la )?papelera|svuota (?:il )?cestino)(?:…|\.\.\.)?$/i;
 const passwordApps =
   /password|agilebits|bitwarden|dashlane|lastpass|keepass|keychain|proton\.pass|enpass|nordpass|strongbox/i;
 
@@ -104,6 +106,21 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
     return copiedFrom;
   }
 
+  /**
+   * Nothing is gone yet: the Finder shows its own question first, and Isaac asks
+   * before it answers that one. So the user is asked once, at the end.
+   */
+  const onlyOpensQuestion = async (name, { app, window }) =>
+    ["dock", "files"].includes(app.kind) &&
+    !window?.modal &&
+    emptiesBin.test(name.trim()) &&
+    (await finderAsks());
+  const finderAsks = () =>
+    within(2000, Promise.resolve(computer.files.binAsks?.()), false).then(
+      (asks) => asks === true,
+      () => false,
+    );
+
   // An address, or words for the browser's own search, typed at the very top.
   function typedAddress(typed, me) {
     const text = spacedAddress(typed);
@@ -120,6 +137,7 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
 
   const { keys, paste, prompts } = createKeyJudge({
     computer,
+    finderAsks,
     isCopy,
     isWatching,
     keepInside,
@@ -168,6 +186,8 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
       undo: app.kind === "files",
     };
     const opensMenu = step.action === "right_click";
+    if (!opensMenu && (await onlyOpensQuestion(name, facts)))
+      return { ...none, sure: true };
     if (app.kind === "dock") {
       if (!name) throw fault("unsure", "I can’t tell what this is.");
       // Its icons only open something. Of their menus, “Empty Bin” deletes.
@@ -289,6 +309,8 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
   async function menu({ step, facts, me }) {
     keepInside(facts);
     const { path } = step.input;
+    if (await onlyOpensQuestion(path.at(-1), facts))
+      return { ...none, sure: true };
     const asked = await item(path, facts, me, {
       target: facts.app.name,
       content: `Choose ${path.map(quote).join(" > ")}.`,

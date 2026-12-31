@@ -53,7 +53,7 @@ function lines(d) {
         y: d.y,
         width: Math.max(0, d.w),
         height: Math.max(0, d.h),
-        rx: d.kind === "fill" ? 3 : 7,
+        rx: d.kind === "fill" ? 3 : (d.round ?? 7),
         pathLength: 100,
       }),
     );

@@ -69,6 +69,15 @@ enum SignInRules {
     }
 }
 
+extension SignInRules {
+    /// Is the browser's window with the cursor its top one? shown: what lies there, from the top. listed: its real windows. A list of suggestions, such as Dia's
+    /// for passkeys, lies there like a window and isn't one.
+    static func isTop(_ window: CGRect, shown: [CGRect], listed: [CGRect]) -> Bool {
+        func same(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 3 && abs(a.minY - b.minY) < 3 && abs(a.width - b.width) < 3 }
+        return shown.first { s in listed.contains { same($0, s) } }.map { same($0, window) } ?? false
+    }
+}
+
 /// The browsers that Isaac fills in, known by who signed them and never by their name.
 enum Browsers {
     enum Way { case value, keys }
@@ -96,7 +105,7 @@ final class SignIn {
     static let shared = SignIn()
     static let minutes = 2.0
     /// Why a page can't be filled. The words are those of `page()`.
-    enum No: String, Error { case noBrowser = "no_browser", noBox = "no_box", cannotCheck = "cannot_check", notSecure = "not_secure", inAFrame = "in_a_frame" }
+    enum No: String, Error { case noBrowser = "no_browser", noBox = "no_box", cannotCheck = "cannot_check", notOnTop = "cannot_check_window", notWhole = "cannot_check_parts", twoBoxes = "cannot_check_boxes", notSecure = "not_secure", inAFrame = "in_a_frame" }
     struct Page { let pid: pid_t, way: Browsers.Way, window: AXUIElement, area: AXUIElement, address: String, site: String, username: AXUIElement?, password: AXUIElement?; var id = "", windowId = "" }
 
     /// The browser the user looks at. Isaac's own windows and those of macOS that ask for a finger don't count. Checks put another one here.
@@ -166,7 +175,9 @@ final class SignIn {
         let isNew = Reader.wake(pid, call, limit: 2)
         guard let window = try? Reader.window(pid), let frame = AX.frame(window) else { throw No.cannotCheck }
         // The window that has the cursor must be the one that lies on top.
-        guard let top = Guard.windows().first(where: { $0.pid == pid && $0.layer == 0 && $0.frame.height >= 100 })?.frame, abs(top.minX - frame.minX) < 3, abs(top.minY - frame.minY) < 3, abs(top.width - frame.width) < 3 else { throw No.cannotCheck }
+        let shown = Guard.windows().filter { $0.pid == pid && $0.layer == 0 && $0.frame.height >= 100 }.map(\.frame)
+        let listed = AX.elements(AX.app(pid), kAXWindowsAttribute).filter { AX.string($0, kAXSubroleAttribute) != "AXUnknown" }.compactMap(AX.frame)
+        guard SignInRules.isTop(frame, shown: shown, listed: listed + [frame]) else { throw No.notOnTop }
         func read() -> (all: [Box], whole: Bool) { SignIn.boxes(window, until: min(ticks() + 4, call.deadline - 0.5)) }
         var (all, whole) = read()
         if isNew {
@@ -174,7 +185,7 @@ final class SignIn {
             let end = min(ticks() + 2, call.deadline - 1); var before = -1
             while all.isEmpty || all.count != before, ticks() < end { before = all.count; pause(200); (all, whole) = read() }
         }
-        guard whole else { throw No.cannotCheck }
+        guard whole else { throw No.notWhole }
         let seen = all.filter { SignIn.isVisible($0.info, in: frame) }, secret = seen.filter(\.info.secure), others = seen.filter { !$0.info.secure && !$0.search }
         guard secret.count <= 1 else { throw No.noBox }          // a new password, or a changed one
         var user: AXUIElement?
@@ -182,7 +193,7 @@ final class SignIn {
             let near = others.filter { b in b.order < p.order && CFEqual(b.area, p.area) && p.info.frame.midY - b.info.frame.midY < 300 && b.info.frame.minX < p.info.frame.maxX + 400 }
             let named = near.filter { SignInRules.isForUser($0.info.name + " " + (AX.string($0.element, "AXDOMIdentifier") ?? "")) }, fit = named.isEmpty ? near : named
             // Never a guess between two, such as an email and a company's number.
-            guard fit.count <= 1 || fit.contains(where: \.info.focused) else { throw No.cannotCheck }
+            guard fit.count <= 1 || fit.contains(where: \.info.focused) else { throw No.twoBoxes }
             user = (fit.first(where: \.info.focused) ?? fit.first)?.element
         } else {
             guard let one = others.first(where: \.info.focused) ?? (others.count == 1 ? others[0] : nil) else { throw No.noBox }
@@ -267,7 +278,11 @@ final class SignIn {
         }
         // The page may do something once the username is in it, such as another address or another box.
         guard let box = page.password, let again = try? look(call), let there = again.password, CFEqual(there, box), again.site == page.site, CFEqual(again.area, page.area) else { return end("needs_user", "page_changed") }
-        guard try isFree(box, page), let filled = SignIn.count(box) else { return end("needs_user", "password_box_covered") }
+        // The browser's own list for the username lies over this box until the cursor is here.
+        try mayGo(); _ = focus(box, page)
+        var isClear = try isFree(box, page)
+        for _ in 0..<10 where !isClear { try mayGo(); pause(100); isClear = try isFree(box, page) }
+        guard isClear, let filled = SignIn.count(box) else { return end("needs_user", "password_box_covered") }
         try mayGo()
         if filled > 0 { try empty(box, page); try mayGo() }
         let kept = Kept(login.password, box, page); lock.lock(); fills.append(kept); lock.unlock()       // before the first letter, so that nothing can slip out

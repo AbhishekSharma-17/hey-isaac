@@ -52,7 +52,7 @@ function createQuestions({ book, gate, now }) {
       book.patch(ask.taskId, { state: "waiting", reason: "approval" });
   });
 
-  gate.on("closed", (askId, { by }) => {
+  gate.on("closed", (askId, { by, answer }) => {
     const ask = open.get(askId);
     if (!ask) return;
     open.delete(askId);
@@ -60,6 +60,12 @@ function createQuestions({ book, gate, now }) {
     if (memo?.doing) {
       memo.doing.asked = true;
       memo.doing.late = by === "nobody";
+      // They allowed this very step. The click that did it, and what they were
+      // saying by then, must not hold it back, or their yes would be lost.
+      if (answer === "yes") {
+        memo.doing.allowedAt = memo.answeredAt = Date.now();
+        memo.handsAt = 0;
+      }
     }
     const more = [...open.values()].some((a) => a.taskId === ask.taskId);
     if (memo?.run && !more) book.patch(ask.taskId, { state: "running" });

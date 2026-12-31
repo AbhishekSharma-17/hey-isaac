@@ -90,7 +90,11 @@ function setUp({
       mic: (on) => ({ on, ...(!on && { reason: "user" }) }),
       ...answers.ear,
     }),
-    eyes: pretend("eyes", { latest: FRAME, changed: false, ...answers.eyes }),
+    eyes: pretend("eyes", {
+      latest: FRAME,
+      same: (_, places) => places.map(() => true),
+      ...answers.eyes,
+    }),
     brains: pretend("brains", {
       cost: { usd: 0.031, unknown: 0, planCalls: 0 },
       ...answers.brains,

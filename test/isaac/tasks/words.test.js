@@ -438,6 +438,50 @@ test("CTL-9 speech that begins after the gate has asked, but before the step, ho
   assert.equal(w.whats().filter((x) => x === "Hi").length, 1);
 });
 
+for (const [what, before] of [
+  // The window is gone when the Mac looks what was clicked, so it names the app below.
+  [
+    "the click on “Allow once”",
+    (w) => {
+      const at = Date.now() - 5;
+      return () => w.ear.tell("UserTookOver", { app: "Demo", at });
+    },
+  ],
+  [
+    "words that began before it",
+    (w) => void w.ear.tell("SpeechStarted", heard("x")),
+  ],
+])
+  test(`SAF-1 a yes counts, and ${what} doesn’t hold the step back`, async () => {
+    const w = world({
+      think: (role, { done }) =>
+        done.length ? { text: "Done" } : { steps: [send("Hi")] },
+    });
+    w.type("Go");
+    await until(() => w.open.size);
+    const after = before(w);
+    await later(2);
+    w.click("yes");
+    after?.();
+    await until(() => w.did.length === 1);
+    assert.equal(w.questions.length, 1);
+  });
+
+test("CTL-9 what the user says after their yes still holds the step", async () => {
+  const w = world({
+    think: (role, { done }) =>
+      done.length ? { text: "Done" } : { steps: [send("Hi")] },
+  });
+  w.slow = 15;
+  w.type("Go");
+  await until(() => w.open.size);
+  w.click("yes");
+  await later(3);
+  w.ear.tell("SpeechStarted", heard("wait"));
+  await later(30);
+  assert.equal(w.did.length, 0);
+});
+
 test("CTL-9 what the user said comes first: the step that waited is thought over again", async () => {
   const w = world({
     think: (role, { corrections, done }) =>

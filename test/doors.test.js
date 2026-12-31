@@ -65,6 +65,7 @@ test("only the known files can reach the network", () => {
       "isaac/brains/callback.js", // the ChatGPT sign-in, on this computer only
       "isaac/brains/chat-completions.js",
       "isaac/brains/connections.js",
+      "isaac/brains/live-speech.js", // speech services that write along (MIC-4)
       "isaac/brains/live.js", // only the word: main.js opens the connection
       "isaac/brains/openrouter.js",
       "isaac/brains/proxy.js",

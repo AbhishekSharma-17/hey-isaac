@@ -2,11 +2,13 @@
 // when. What it means is up to Tasks and the gate.
 // app/isaac/parts.js lists what it offers.
 const { randomUUID } = require("node:crypto");
+const { createAlong } = require("./along");
 const { createCloud } = require("./cloud");
 const { createHearing } = require("./hearing");
 const { createKeys } = require("./keys");
 const { createLocal } = require("./local");
 const models = require("./models");
+const { local: phrase } = require("../brains/rules");
 const { createNemotron } = require("./nemotron");
 const { createReader } = require("./reader");
 const { createSentences } = require("./sentences");
@@ -30,7 +32,7 @@ const longestHold = 120_000;
  * Settings it reads: language ("en" if left out),
  * speechModel (one of models.js, "whisper-base" if left out), withoutWhisper,
  * shortcuts [{ action, keys, playbookId? }], micSharedWith [names of apps],
- * models.speech { connection, model } for a service on the internet.
+ * models.speech { connection, model, live? } for a service on the internet.
  */
 function createEar({
   computer,
@@ -88,6 +90,8 @@ function createEar({
     isOn: isNemotronOn,
   });
   const cloud = createCloud({ brains, personal });
+  const language = () => personal.get("language") ?? "en";
+  const along = createAlong({ brains, use: cloud.live, language, now });
   let states = []; // of all tasks
   const isIn = (...some) => states.some((s) => some.includes(s));
 
@@ -102,9 +106,13 @@ function createEar({
   const hearing = createHearing({
     local,
     cloud,
+    along,
     control: (text) => tasks.control(text),
+    // “Scroll down” in so many words can't be heard better anywhere else (SPD-2).
+    isClear: (text) =>
+      ["scroll", "volume"].includes(phrase(text, language())?.action),
     playedBetween,
-    language: () => personal.get("language") ?? "en",
+    language,
     onName: () =>
       tell("Call", { action: "open", phase: "once", source: "wake" }),
     onMicOff: () => setMic(false),
@@ -114,6 +122,7 @@ function createEar({
   const sentences = createSentences({
     now,
     onStart: hearing.start,
+    onGrow: hearing.grow,
     onMore: hearing.more,
     onQuiet: hearing.quiet,
     onEnd: hearing.end,
@@ -130,6 +139,7 @@ function createEar({
     },
     onOff() {
       sentences.close();
+      along.leave();
       computer.sound.watch(false, "ear").catch(() => {});
     },
     onState(state) {
@@ -152,6 +162,8 @@ function createEar({
       if (error?.code !== "no_speech") mic.trouble(true);
       else if (mic.wanted()) mic.off("no_speech");
     });
+    along.open();
+    cloud.wake();
     return mic.set(true);
   }
 
@@ -208,6 +220,7 @@ function createEar({
       nemotron.close(); // it starts again when it is needed
       if (mic.wanted()) local.warm().catch(() => {});
     }
+    if (key === "models" || key === "language") along.leave();
     if (key === "size" && value === "light") nemotron.close(); // 320 MB
   });
   onTyped?.((text) => {

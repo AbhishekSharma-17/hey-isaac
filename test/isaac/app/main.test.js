@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { existsSync, readFileSync } = require("node:fs");
+const { existsSync, readdirSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { only, uses } = require("../../../app/isaac/main");
 const { functions, isKnown, later } = require("../../../app/isaac/platform");
@@ -55,6 +55,27 @@ test("a part gets no function of the computer that it wasn't given", async () =>
   assert.equal(eyes.supports("press"), false);
   assert.equal(eyes.supports("capture"), true);
   assert.equal((await eyes.apps.front()).name, "Demo");
+});
+
+// A pretend computer has everything, so only this sees that the real one is cut down.
+test("a part was given every function of the computer that its code calls", () => {
+  const folders = {
+    ...Object.fromEntries(Object.keys(uses).map((p) => [p, p])),
+  };
+  folders.gate = "hands";
+  for (const [part, folder] of Object.entries(folders)) {
+    const at = join(root, "app/isaac", folder);
+    const code = readdirSync(at)
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => readFileSync(join(at, file), "utf8"))
+      .join("\n");
+    const calls = code.matchAll(/\bcomputer\??\.(\w+)(?:\??\.(\w+))?/g);
+    for (const [, group, inner] of calls) {
+      const name = [`${group}.${inner}`, group].find((n) => all.includes(n));
+      if (["on", "supports"].includes(group) || !name) continue;
+      assert.ok(uses[part].includes(name), `${part} calls ${name}`);
+    }
+  }
 });
 
 test("PLT-2 the Mac and Linux with X11 start the new program", () => {

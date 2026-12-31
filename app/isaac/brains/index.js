@@ -7,7 +7,8 @@ const { chatgpt, usagePage } = require("./chatgpt");
 const { costs } = require("./cost");
 const { decide } = require("./decisions");
 const { listModels, listSpeech } = require("./catalog");
-const { listen, speechModels } = require("./speech");
+const { listenAlong, canListen } = require("./live-speech");
+const { listen, speechModels, wake } = require("./speech");
 const { speechLimit } = require("./speech-limit");
 const { tryout, verdict } = require("./tryout");
 const { thinking } = require("./think");
@@ -320,27 +321,33 @@ function createBrains({
 
   const write = writing({ request, resolve, spent });
 
+  const bookSound = (connection, model, more) =>
+    money.book({
+      connection,
+      model,
+      role: "speech",
+      newIn: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      out: 0,
+      ...more,
+    });
+  /** The service that gets sound now, or a refusal at the monthly limit. */
+  function soundLine(id) {
+    if (id === "chatgpt") throw new Failure("not_connected"); // the plan has no speech
+    const where = ring.line(id);
+    if (money.reached() && !maySend(where.name)) throw new Failure("limit");
+    return where;
+  }
+
   /**
    * sound(connectionId, { path, form, model, audioSec }, { signal }) -> the service's JSON.
    * At the monthly limit it refuses at once, because Ear can read the sentence itself,
    * and asks the user if the next ones may be sent.
    */
   async function sound(id, { path, form, model, audioSec }, { signal } = {}) {
-    if (id === "chatgpt") throw new Failure("not_connected"); // the plan has no speech
-    const where = ring.line(id);
-    if (money.reached() && !maySend(where.name)) throw new Failure("limit");
-    const bill = (more) =>
-      money.book({
-        connection: id,
-        model,
-        role: "speech",
-        newIn: 0,
-        cacheRead: 0,
-        cacheWrite: 0,
-        out: 0,
-        audioSec,
-        ...more,
-      });
+    const where = soundLine(id);
+    const bill = (more) => bookSound(id, model, { audioSec, ...more });
     try {
       const { answer, ...charged } = await listen({
         request,
@@ -358,17 +365,50 @@ function createBrains({
     }
   }
 
+  /** For a model that writes along: see live-speech.js for what comes back. */
+  function listenTo(use, { language, onText }) {
+    if (!openSocket || !canListen(use)) throw new Failure("not_connected");
+    const { key } = soundLine(use.connection);
+    const line = listenAlong({
+      open: openSocket,
+      key,
+      use,
+      language,
+      onText,
+      now,
+      bill(more) {
+        bookSound(use.connection, use.model, more);
+        if (money.reached()) line.leave(); // the next sentence asks first
+      },
+    });
+    return line;
+  }
+
+  let wokenAt = 0;
+  async function wakeSpeech(id) {
+    if (now() - wokenAt < 20_000 || money.reached() || !isReady(id)) return;
+    wokenAt = now();
+    await wake({ request, line: ring.line(id) }).catch(() => {}); // the sentence itself will tell
+  }
+
   return {
     ready,
     sound,
+    listen: listenTo,
+    wake: wakeSpeech,
     speechModels: async (id) => speechModels(id),
     async listSpeech(id) {
       const priced = speechModels(id) ?? [];
       const found = await listSpeech({ request, line: await line(id) });
-      return found.map(({ isFree, ...m }) => ({
-        ...m,
-        usdPerHour: isFree ? 0 : priced.find((p) => p.id === m.id)?.usdPerHour,
-      }));
+      return found.map(({ isFree, ...m }) => {
+        const { usdPerHour, isByTime } =
+          priced.find((p) => p.id === m.id) ?? {};
+        return {
+          ...m,
+          usdPerHour: isFree ? 0 : usdPerHour,
+          ...(isByTime && !isFree && { isByTime }),
+        };
+      });
     },
     decide: (questions, evidence, options) => ask(questions, evidence, options),
     async think(role, input, options) {

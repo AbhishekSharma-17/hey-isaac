@@ -98,7 +98,7 @@ function createStepper(desk) {
     const lock = spec?.lock ?? (inBrowser ? "none" : "screen");
     const free = inBrowser ? ["none", "app"] : ["none"];
     const needsScreen = !free.includes(lock);
-    if (step.action === "browse" && !inBrowser) {
+    if (["browse", "look_at_browser"].includes(step.action) && !inBrowser) {
       if (memo.noBrowser)
         return { status: "refused", note: "Use the user’s own browser" };
       // This step still happens, and the next look is at the page.

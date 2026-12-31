@@ -14,13 +14,24 @@ const control = (role, name, more) => ({
 });
 
 /** Pages: address -> its controls. `did` holds what the gate had done. */
-function pretendBrowser(pages = {}, { url = null, capture } = {}) {
-  const now = { url, frame: 0, did: [], texts: {} };
+function pretendBrowser(pages = {}, { url = null, capture, shown } = {}) {
+  const now = { url, frame: 0, did: [], texts: {}, shown };
   const controls = () =>
     (pages[now.url] ?? []).map((c, i) => ({ ...c, y: 100 + i * 40 }));
   const area = { x: 0, y: 0, w: 1000, h: 700 };
   const browser = pretend("browser", {
     tabs: () => [{ id: "t1", title: "Page", url: now.url, isActive: true }],
+    /** `now.shown`: "front", "behind", or nothing if the window is hidden. */
+    shown: () =>
+      now.shown
+        ? {
+            isFront: now.shown === "front",
+            title: "Page",
+            page: now.url ?? "",
+            area: { ...area, x: 200, y: 150 },
+          }
+        : null,
+    same: (_, places) => places.map(() => true),
     capture: () =>
       capture?.(now) ?? {
         frameId: ++now.frame,

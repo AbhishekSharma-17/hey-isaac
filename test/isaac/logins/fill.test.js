@@ -129,6 +129,20 @@ test("PWD-4 the user hears what is in the way, and the site", async () => {
   }
 });
 
+test("PWD-4 what exactly couldn’t be checked is only for the log", async () => {
+  for (const why of ["window", "parts", "boxes"]) {
+    const s = setup({ shows: onePage() });
+    s.mac.logins.page = async () => ({
+      refused: `cannot_check_${why}`,
+      site: amazonUrl,
+    });
+    const { data } = await s.signIn();
+    assert.equal(data.why, `cannot_check_${why}`);
+    assert.match(s.pauses()[0][2], /couldn’t read/);
+    assert.equal(s.count("fill"), 0);
+  }
+});
+
 const typed = { username: "new.made-up", password: "made-up new 5" };
 test("PWD-2 no login yet: the window for it opens with this site, and what was typed is filled in", async () => {
   const s = setup({

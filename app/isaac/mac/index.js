@@ -229,8 +229,9 @@ function createMac(native, { grace = GRACE, loginsFolder } = {}) {
     // With `covered` it also asks what lies on top, and marks what a click would not reach. In web pages that costs up to 25 ms a control. Without the mark it is not proof: a click looks longer.
     // covered: [refs], at most 20: asks about these as long as a click does and answers true or false. No answer: nobody knows, or it is gone.
     // It is only about the same app. What other apps lay on top is in windows.list().
-    read: async (app, { max, budgetMs, texts, covered } = {}) =>
-      honest(await call("read", { app, max, budgetMs, texts, covered })),
+    // at: the area of one of its windows, if not the one that it works in.
+    read: async (app, { max, budgetMs, texts, covered, at } = {}) =>
+      honest(await call("read", { app, max, budgetMs, texts, covered, at })),
     frame: (ref) => call("frame", { ref }),
     readText: (ref, { max } = {}) => call("readText", { ref, max }),
     page: {
@@ -282,6 +283,7 @@ function createMac(native, { grace = GRACE, loginsFolder } = {}) {
         (await call("files.find", { words, folder, kind, max })).files,
       open: (path, { app } = {}) => call("files.open", { path, app }),
       show: (path) => call("files.show", { path }),
+      binAsks: async () => (await call("files.binAsks")).asks, // before it empties the Bin, the Finder asks by itself
     },
     tabs: {
       list: async (app) => (await call("tabs.list", { app })).tabs,

@@ -30,6 +30,24 @@ const titles = {
   hand_over: "Give this to the other program?",
 };
 const longer = { today: "Allow today", always: "Always allow in this folder" };
+// “Always allow” names what it covers, because it holds for everything of that kind.
+const doing = {
+  delete: "deleting",
+  accept: "agreeing",
+  run: "opening programs",
+  record: "recording",
+  share: "sharing",
+  download: "downloading",
+  address: "opening addresses",
+  send: "sending",
+  move: "moving and renaming",
+  unclear: "steps Isaac can’t judge",
+};
+const alwaysLabel = ({ kinds, name, site }, tr) =>
+  tr("Always allow {what} in {where}", {
+    what: kinds.map((k) => tr(doing[k])).join(", "),
+    where: visible(site ?? name),
+  });
 
 const capital = (word) => word && word[0].toUpperCase() + word.slice(1);
 
@@ -62,7 +80,10 @@ function wording(ask, tr, picture) {
     })),
     offers: (ask.offers ?? []).map((lasts) => ({
       lasts,
-      label: tr(longer[lasts]),
+      label:
+        lasts === "always" && ask.always
+          ? alwaysLabel(ask.always, tr)
+          : tr(longer[lasts]),
     })),
     ...(ask.picks && { picks: ask.picks.map(visible) }),
     how,

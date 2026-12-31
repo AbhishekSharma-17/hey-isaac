@@ -6,6 +6,7 @@ const areas = require("./areas");
 const NEAR = 10; // points. How far beside a control a model's position may lie
 const NEAR_WORDS = 24; // the words of a button are smaller than the button
 const SURE = 0.5;
+const PART = 0.3; // of its window. Something larger is no one thing that a mark could mean
 
 const none = (why, matches) => ({
   none: why,
@@ -47,8 +48,11 @@ const isNamed = (words) => (c) => plain(c.name) === plain(words);
 const isUnmoved = (seen, frame) =>
   seen.print === frame.print && seen.said === frame.said;
 
-/** changed(frame, at) -> true if it no longer looks the same there. newest() -> the last frame. */
-function createFinder({ computer, sight, changed, newest }) {
+/**
+ * changed(frame, at) -> true if it no longer looks the same there. same(frame, areas) ->
+ * for each, if it does. newest() -> the last frame.
+ */
+function createFinder({ computer, sight, changed, same, newest }) {
   const found = (frame, box, by, more) => {
     const { x, y, w, h } = box;
     return { place: { x, y, w, h, frameId: frame.frameId }, by, ...more };
@@ -174,16 +178,48 @@ function createFinder({ computer, sight, changed, newest }) {
     return found(frame, box, by, { ...more, loose: true });
   }
 
+  /** All that has a place in the picture: controls, and words that are none. */
+  const thingsIn = ({ shown, texts = [], others = [] }) =>
+    [...shown, ...texts, ...others.flatMap((o) => o.texts)].filter(
+      areas.proper,
+    );
+  const sizeOf = ({ w, h }) => w * h;
+  /**
+   * For a mark: the edges of what a model points at, or null. A model is a few points
+   * off, and the computer knows exactly where a thing ends.
+   */
+  function shownAt(frame, at, wanted) {
+    const things = thingsIn(frame);
+    if (!wanted) {
+      const most = sizeOf(frame.window) * PART;
+      return things
+        .filter((t) => sizeOf(t) < most && areas.has(t, at, NEAR))
+        .toSorted((a, b) => sizeOf(a) - sizeOf(b))[0];
+    }
+    if (!areas.proper(wanted)) return null;
+    const inside = things.filter(
+      (t) =>
+        areas.has(wanted, areas.middle(t)) && areas.holds(wanted, t, 2 * NEAR),
+    );
+    if (!inside.length) return wanted; // a picture, or a part of one
+    const all = areas.around(inside);
+    return sizeOf(all) > sizeOf(wanted) / 3 ? all : wanted;
+  }
+
   /** The weakest kind of target, with the strictest rule. */
   async function byPosition({ at, to }, frame, use) {
     if (!areas.has(frame.area, at)) return none("unsure");
     if (use === "show") {
-      const seen = await sight.look(frame.app.pid);
-      if (!isUnmoved(seen, frame)) return none("gone");
-      const box = to
-        ? areas.around([at, to].map((p) => ({ ...p, w: 0, h: 0 })))
-        : { ...at, w: 0, h: 0 };
-      return found(frame, box, "pixels", { loose: true });
+      const wanted =
+        to && areas.around([at, to].map((p) => ({ ...p, w: 0, h: 0 })));
+      const box = shownAt(frame, at, wanted);
+      const [isSame] = await same(frame, [
+        box ?? { x: at.x - NEAR, y: at.y - NEAR, w: 2 * NEAR, h: 2 * NEAR },
+      ]);
+      if (!isSame) return none("gone");
+      return box
+        ? found(frame, box, "pixels")
+        : found(frame, { ...at, w: 0, h: 0 }, "pixels", { loose: true });
     }
     // Nobody can choose a place that is black in the picture.
     if (frame.black.some((b) => areas.has(b, at))) return none("unsure");
@@ -210,7 +246,14 @@ function createFinder({ computer, sight, changed, newest }) {
       to: target.tool === "arrow" ? null : point(target.x2, target.y2),
     };
     if (wanted.ref != null) return byNumber(wanted, frame, use);
-    if (wanted.words) return byWords(wanted, frame, use);
+    if (wanted.words) {
+      const hit = await byWords(wanted, frame, use);
+      // Misread, or there more than once: for a mark the place in the picture still counts.
+      const isLost = hit.none || hit.loose;
+      return use === "show" && isLost && wanted.at
+        ? byPosition(wanted, frame, use)
+        : hit;
+    }
     if (wanted.at) return byPosition(wanted, frame, use);
     return none("unsure");
   }
@@ -225,7 +268,9 @@ function createFinder({ computer, sight, changed, newest }) {
     if (found.pid && areas.has(frame.area, at))
       return { ...found, to: { ...at, w: 0, h: 0, frameId: frame.frameId } };
     const end = await byPosition({ at }, frame, use);
-    return end.none ? end : { ...found, to: end.place };
+    if (end.none) return end;
+    // It begins at an empty place: then only what it points at counts.
+    return found.loose && !end.loose ? end : { ...found, to: end.place };
   };
 }
 

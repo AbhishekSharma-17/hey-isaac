@@ -101,6 +101,8 @@ function createTasks(parts) {
   };
   /** Without a decision model nobody sorts the words: the one that works reads them. */
   desk.sorts = () => parts.personal?.get("decisions") ?? true;
+  /** Isaac's own browser has the keyboard, or their apps do. */
+  desk.lookedAt = () => (browser?.shown()?.isFront ? "browser" : "screen");
   const { active, book, limits, lock } = desk;
   /** The card's list of a task, as it is now. */
   desk.list = (id) => {
@@ -435,7 +437,7 @@ function createTasks(parts) {
     if (epoch !== memo.run.epoch || !isRunning(taskId)) return false;
     if (frameId != null && frameId !== doing.frameId) return false;
     if (doing.lock && lock.holder() !== taskId) return false;
-    if (handsOn(memo) || desk.mustWait(doing.risky)) {
+    if (handsOn(memo) || desk.mustWait(doing.risky, doing.allowedAt)) {
       doing.held = true;
       return false;
     }
@@ -461,12 +463,13 @@ function createTasks(parts) {
     memo.handsAt = Date.now();
     if (memo.doing?.lock) letGo();
   }
-  // A click from before it went on is old news.
+  // A click from before it went on is old news, and so is the one on “Allow once”.
   ear?.on("UserTookOver", ({ app, at }) => {
     const { current } = seats;
     if (!current || !isRunning(current)) return;
-    const { resumedAt, app: mine } = book.memo(current);
-    if (at > resumedAt && mine && [mine.name, mine.id].includes(app))
+    const { resumedAt, answeredAt, app: mine } = book.memo(current);
+    const since = Math.max(resumedAt, answeredAt);
+    if (at > since && mine && [mine.name, mine.id].includes(app))
       giveWay(current);
   });
 

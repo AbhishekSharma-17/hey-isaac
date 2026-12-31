@@ -5,6 +5,7 @@ const { headers: claude } = require("./anthropic");
 const { headers: bearer } = require("./chat");
 const { isDecider, known } = require("./models");
 const { Failure } = require("./failure");
+const { isKnown: writesAlong } = require("./live-speech");
 
 const ms = 15_000;
 // Names of models that can do none of the roles. OpenAI's and other lists don't say what a model is for.
@@ -89,10 +90,22 @@ const speechLists = {
     (await get("/models", bearer)).data.filter(
       (m) => hears.test(m.id) && !/realtime|live/.test(m.id),
     ),
-  openrouter: async (get) =>
-    (await get("/models?output_modalities=transcription", bearer)).data.filter(
-      (m) => !m.id.endsWith(":batch"),
-    ), // answers hours later
+  async openrouter(get) {
+    const [whole, live] = await Promise.all([
+      get("/models?output_modalities=transcription", bearer),
+      // A list of its own, still in trial there. Without it the others are left.
+      get("/../alpha/realtime/models", bearer).catch(() => ({ data: [] })),
+    ]);
+    const along = live.data.flatMap((m) => {
+      const family = m.endpoints?.[0]?.event_schema;
+      const onlyText = m.output_modalities?.every(
+        (o) => o.type === "transcription",
+      );
+      return onlyText && writesAlong(family) ? [{ ...m, live: family }] : [];
+    });
+    // A ":batch" one answers hours later.
+    return [...along, ...whole.data.filter((m) => !m.id.endsWith(":batch"))];
+  },
 };
 const allFirstSpeech = async (get) =>
   (await get("/models", bearer)).data.toSorted(
@@ -114,14 +127,17 @@ function asFailure(error, line) {
   return new Failure("unreadable", line.name); // a list in another form
 }
 
-/** -> [{ id, name, isFree }] */
+/** -> [{ id, name, isFree, live? }]. live: it writes along, in the messages of this family. */
 async function listSpeech({ request, line }) {
   try {
     const list = speechLists[line.id] ?? allFirstSpeech;
     return (await list(getter({ request, line }))).map((m) => ({
       id: m.id,
       name: m.name ?? m.id,
-      isFree: m.pricing?.prompt === "0" && m.pricing.completion === "0",
+      isFree:
+        m.id.endsWith(":free") ||
+        (m.pricing?.prompt === "0" && m.pricing.completion === "0"),
+      ...(m.live && { live: m.live }),
     }));
   } catch (error) {
     throw asFailure(error, line);

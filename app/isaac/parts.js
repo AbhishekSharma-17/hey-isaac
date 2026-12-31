@@ -68,7 +68,7 @@ const parts = {
     permission: {}, // permission(appId) -> "yes" | "no" | "ask"
     find: { gives: "Found" }, // find(target, frameId, "act" | "show", where?)
     macAsks: {}, // macAsks() -> what to tell the user while macOS asks something, or null
-    changed: { gives: "boolean" }, // changed(frameId) -> true if the screen is no longer what that picture showed
+    same: {}, // same(frameId, [area]) -> [boolean]: does each of these places still look as in that picture? For marks
   },
   brains: {
     // decide(questions, evidence, { signal, timeoutMs, taskId?, playbookId? })
@@ -94,8 +94,11 @@ const parts = {
     // sound(connectionId, { path, form, model, audioSec }, { signal }) -> the service's JSON.
     // path: "/speech-to-text" for ElevenLabs, else "/audio/transcriptions". form: a FormData
     sound: {},
+    // listen({ connection, model, live }, { language, onText }) -> an open line to a model that writes along (live-speech.js)
+    listen: { now },
+    wake: {}, // wake(connectionId): a sentence for this speech service will come soon
     speechModels: {}, // speechModels(connectionId) -> [{ id, name, usdPerHour }], null if it has none
-    listSpeech: {}, // listSpeech(connectionId) -> all that the service offers now, usdPerHour if known
+    listSpeech: {}, // listSpeech(connectionId) -> all that the service offers now, usdPerHour if known. live: it writes along, isByTime: silence costs too
     cost: { gives: "Totals" }, // cost({ taskId?, playbookId?, month? })
     book: { takes: ["Usage"] }, // what another part used
     on: { now, events: { limit: [null, null], usage: ["Usage"] } }, // limit: (used, limit)
@@ -186,9 +189,11 @@ const parts = {
   browser: {
     tabs: {}, // [{ id, title, url, isActive }]
     show: {}, // show(true | false), without taking the keyboard
+    shown: { now }, // shown() -> { isFront, title, page, area }, null if nobody can see it. area: of its page, on the screen
     clear: {}, // every sign-in, also the kept ones. It closes the window
     capture: { gives: "View|Held" }, // called by Eyes only
     find: { gives: "Found" }, // find(target, frameId, "act" | "show"), called by Eyes only
+    same: {}, // same(frameId, [area]) -> [boolean]: does each of these places still look as in that picture?
     text: {}, // text(ref?) -> { text, whole }. Never a password box
     read: {}, // read({ covered? }): the page as computer.read gives a window, for the gate
     act: { gives: "Result" }, // act({ do, … }), called by the gate only

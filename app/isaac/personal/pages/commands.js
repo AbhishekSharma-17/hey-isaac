@@ -309,10 +309,8 @@ function otherPrograms({ state, agents = [], config, example }) {
 
 async function commandsPage() {
   const { asks, browser, commands: isOn, macShortcuts } = info.settings;
-  const [{ tools, allowed, shortcuts }, outside] = await Promise.all([
-    ask("commands"),
-    ask("outside"),
-  ]);
+  const [{ tools, allowed, shortcuts, always: steps }, outside] =
+    await Promise.all([ask("commands"), ask("outside")]);
   const folders = allowed.filter((a) => a.kind === "folder");
   const always = allowed.filter((a) => a.kind !== "folder");
   const removable = ({ id, folder, kind }) =>
@@ -329,6 +327,35 @@ async function commandsPage() {
         { "aria-label": tr("Remove {folder}", { folder }) },
       ),
     );
+  const kinds = {
+    delete: tr("Deleting"),
+    accept: tr("Agreeing to terms"),
+    run: tr("Opening programs"),
+    record: tr("Recording"),
+    share: tr("Sharing"),
+    download: tr("Downloading"),
+    address: tr("Opening addresses"),
+    send: tr("Sending"),
+    move: tr("Moving and renaming"),
+    unclear: tr("Steps Isaac can’t judge"),
+  };
+  const step = (one) => {
+    const where = one.site ?? one.name;
+    const what = kinds[one.kind];
+    return line(
+      h("span.path", null, where),
+      what,
+      btn(
+        "sec.sm",
+        tr("Remove"),
+        async () => {
+          await ask("askAgain", one);
+          await redraw();
+        },
+        { "aria-label": tr("Remove {what} in {where}", { what, where }) },
+      ),
+    );
+  };
   const signedIn = (t) =>
     t.signedIn === true
       ? badge(tr("Signed in"), "ok")
@@ -379,6 +406,14 @@ async function commandsPage() {
           (value) => ask("set", "asks", value),
         ),
       ),
+      steps.length > 0 &&
+        group(
+          tr("Always allowed"),
+          tr(
+            "Isaac doesn’t ask about these any more. Remove one, and it does.",
+          ),
+          ...steps.map(step),
+        ),
       group(
         tr("Websites"),
         tr("Your words always go first, such as “look it up in Safari”."),
@@ -473,7 +508,7 @@ async function commandsPage() {
       isOn &&
         always.length > 0 &&
         group(
-          tr("Always allowed"),
+          tr("Commands you always allow"),
           tr("What you allowed for good in a question."),
           ...always.map(removable),
         ),

@@ -29,7 +29,8 @@ const model = (v) =>
   words(200)(v.connection) &&
   words(200)(v.model) &&
   one(undefined, "quick", "normal", "thorough")(v.thinking) &&
-  Object.keys(v).every(one("connection", "model", "thinking"));
+  (v.live === undefined || words(40)(v.live)) && // only for speech: it writes along
+  Object.keys(v).every(one("connection", "model", "thinking", "live"));
 const models = (...roles) => table(one(...roles), model);
 
 const isShortcut = (v) =>
@@ -48,6 +49,25 @@ const isShortcut = (v) =>
     ? /^p-[0-9a-f]{8}$/.test(v.playbookId)
     : v.playbookId === undefined) &&
   Object.keys(v).every(one("action", "keys", "playbookId"));
+
+const isAlways = (v) =>
+  isPlain(v) &&
+  one(
+    "delete",
+    "accept",
+    "run",
+    "record",
+    "share",
+    "download",
+    "address",
+    "send",
+    "move",
+    "unclear",
+  )(v.kind) &&
+  words(300)(v.app) &&
+  words(300)(v.name) &&
+  (v.site === undefined || words(300)(v.site)) &&
+  Object.keys(v).every(one("kind", "app", "name", "site"));
 
 const settings = {
   // Read by Brains
@@ -85,6 +105,8 @@ const settings = {
   micSharedWith: { fits: list(words(100), 50), start: [] },
   // Read by Hands: how much Isaac asks before it acts (table.js)
   asks: { fits: one("matters", "all", "never"), start: "matters" },
+  // What the user allowed for good in a question (hands/lasting.js, which also writes it)
+  alwaysAllowed: { fits: list(isAlways, 200), start: [] },
   // Read by Hands: the Mac's own Shortcuts that the user ticked, and saved logins.
   macShortcuts: { fits: list(words(200), 500), start: [] },
   passwords: { fits: flag, start: false },

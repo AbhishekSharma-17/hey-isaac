@@ -252,9 +252,17 @@ test("SET-3 CST-1 the speech models of a service come with their price for an ho
   const openai = await first("openai");
   assert.equal(openai.id, "gpt-transcribe");
   near(openai.usdPerHour, 0.27);
-  // Nobody knows a price for these.
-  for (const connection of ["openrouter", id])
-    assert.deepEqual(await brains.speechModels(connection), []);
+  const routed = await brains.speechModels("openrouter");
+  assert.deepEqual(
+    routed.map((m) => [m.usdPerHour, !!m.isByTime]),
+    [
+      [0.1, false],
+      [0.1, false],
+      [0.22, true],
+      [0.22, true],
+    ],
+  );
+  assert.deepEqual(await brains.speechModels(id), []); // nobody knows its price
   // Those that can't read a recording at all.
   for (const connection of ["anthropic", "google", "chatgpt", "toString"])
     assert.equal(await brains.speechModels(connection), null);
@@ -266,8 +274,22 @@ test("SET-3 CST-1 the speech models of a service come with their price for an ho
   );
 });
 
+const live = (id, event_schema, more) => ({
+  id,
+  name: id,
+  endpoints: [{ event_schema }],
+  output_modalities: ["transcription", more]
+    .filter(Boolean)
+    .map((type) => ({ type })),
+});
 test("SET-3 the list of speech models comes from the service, with the price where it is known", async () => {
   const lists = {
+    "openrouter.ai/alpha": [
+      live("elevenlabs/scribe-v3-live", "elevenlabs_scribe"),
+      live("new/one:free", "inworld_stt"),
+      live("other/kind", "nobody_knows"), // messages that Isaac can’t read
+      live("talks/back", "inworld_stt", "audio"),
+    ],
     "openrouter.ai": [
       { id: "a/stt", name: "A", pricing: { prompt: "0", completion: "0" } },
       { id: "a/stt:batch", name: "A (batch)" },
@@ -281,15 +303,32 @@ test("SET-3 the list of speech models comes from the service, with the price whe
     localhost: [{ id: "llama" }, { id: "my-whisper" }],
   };
   const { brains, calls } = await brainsWith(
-    (_, url) => json({ data: lists[new URL(url).hostname] }),
+    (_, url) => {
+      const { hostname, pathname } = new URL(url);
+      const isLive = pathname === "/api/alpha/realtime/models";
+      return json({ data: lists[hostname + (isLive ? "/alpha" : "")] });
+    },
     { keys },
   );
   const list = (id) => brains.listSpeech(id);
   assert.deepEqual(await list("openrouter"), [
+    {
+      id: "elevenlabs/scribe-v3-live",
+      name: "elevenlabs/scribe-v3-live",
+      live: "elevenlabs_scribe",
+      usdPerHour: 0.22,
+      isByTime: true,
+    },
+    {
+      id: "new/one:free",
+      name: "new/one:free",
+      live: "inworld_stt",
+      usdPerHour: 0,
+    },
     { id: "a/stt", name: "A", usdPerHour: 0 },
     { id: "b/stt", name: "B", usdPerHour: undefined },
   ]);
-  assert.match(calls.at(-1).url, /output_modalities=transcription/);
+  assert.match(calls[0].url, /output_modalities=transcription/);
   const [whisper, ...more] = await list("openai");
   assert.deepEqual([whisper.id, more], ["whisper-1", []]);
   near(whisper.usdPerHour, 0.36);
@@ -486,6 +525,23 @@ test("CST-3 “Allow today” for a task doesn’t send speech", async () => {
 test("a speech service that fails leaves the words from this computer", async () => {
   const broken = await talking(() => json({}, 500), null);
   assert.equal(await broken.say("open mail"), "open mail");
-  assert.equal(broken.calls.length, 1);
+  assert.equal(broken.calls.filter((c) => c.method === "POST").length, 1);
   assert.equal(broken.e.all("MicState").at(-1).reason, "error");
+});
+
+test("SPD-2 a speech service is woken when somebody speaks, and not again right after", async () => {
+  let time = 1_800_000_000_000;
+  const { brains, calls } = await brainsWith(() => json({}), {
+    keys: ["openrouter"],
+    now: () => time,
+  });
+  const before = calls.length;
+  await Promise.all([brains.wake("openrouter"), brains.wake("openrouter")]);
+  assert.equal(calls.length, before + 1);
+  assert.equal(calls.at(-1).method ?? "GET", "GET", "no sound, no words");
+  time += 60_000;
+  await brains.wake("openrouter");
+  assert.equal(calls.length, before + 2);
+  await brains.wake("elevenlabs");
+  assert.equal(calls.length, before + 2, "not a service without a key");
 });

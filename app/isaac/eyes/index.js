@@ -2,14 +2,17 @@
 // what the other parts may call.
 const { mayShow } = require("../sign-in");
 const areas = require("./areas");
+const { isPrivatePage } = require("./private");
 const { createSight, hold, isInPlace, within } = require("./sight");
 const { createFinder, isUnmoved, none } = require("./find");
-const { isSame } = require("./compare");
+const { isSame, sameParts } = require("./compare");
 const { toControl } = require("./control");
 
 const MOST = 1000; // controls in one View, as many as one look can read
 const KEPT = 8; // pictures of each place that an answer may still refer to
 const browserMs = 30_000; // a page may still be loading
+const NAMES = 30; // apps, and as many icons, in one View
+const quick = 300; // ms for their names. They are an extra, so no picture waits longer
 const ANSWERS = "picturesOfApps"; // in the store: { "com.example.app": "yes" | "no" }
 
 const messages = {
@@ -167,17 +170,55 @@ function createEyes({
       where: "screen",
       controls: controls.map((c, i) => toControl(c, i, shot)),
       complete: shown.length <= MOST,
+      ...beside(shot),
     };
     newest = { ...shot, frameId: count, controls, shown, view };
     keep(count, newest);
     return view;
   }
 
+  let around = { apps: [], icons: [] }; // as they were a moment ago
+  let iconsAt = -Infinity;
+  async function lookAround() {
+    const apps = (await computer.apps.list()).filter((a) => a.pid && a.name);
+    around = { ...around, apps };
+    // They hardly ever change, and to ask every app for its own takes 0.2 s.
+    if (!computer.supports?.("icons.list") || Date.now() < iconsAt + 10_000)
+      return;
+    iconsAt = Date.now();
+    around = { ...around, icons: await computer.icons.list() };
+  }
+  /** What else is open, and Isaac's own browser, which is in no picture. */
+  function beside({ app, others }) {
+    const name = (a) => a.name;
+    const apps = around.apps
+      .filter((a) => a.pid !== app.pid)
+      .map(({ pid, name }) => {
+        const seen = others.find((o) => o.app.pid === pid);
+        return { name, ...(seen && { window: seen.title || name }) };
+      })
+      .toSorted((a, b) => !a.window - !b.window)
+      .slice(0, NAMES);
+    const icons = [...new Set(around.icons.map(name).filter(Boolean))];
+    const own = browser?.shown();
+    const page = own && !isPrivatePage(own.page) ? own.page : null;
+    return {
+      ...(apps.length && { apps }),
+      ...(icons.length && { icons: icons.slice(0, NAMES) }),
+      ...(own && {
+        own: { title: page ? own.title : "", ...(page && { page }) },
+      }),
+    };
+  }
+
   /** One after another, so that the highest number is always the newest picture. */
   function takeTurn() {
     const turn = line.then(async () => {
       try {
-        return { view: publish(await within(limitMs, sight.picture())) };
+        const names = lookAround().catch(() => {});
+        const shot = await within(limitMs, sight.picture());
+        await within(quick, names).catch(() => {});
+        return { view: publish(shot) };
       } catch (error) {
         // Nobody knows what the screen shows now, so no position counts any more.
         newest = null;
@@ -195,7 +236,10 @@ function createEyes({
     const seen = await within(browserMs, browser.capture()).catch(toHeld);
     if (seen.held) return seen;
     newestPage = { ...seen, frameId: ++count };
-    keep(count, { inBrowser: seen.frameId });
+    keep(count, {
+      inBrowser: seen.frameId,
+      pageArea: browser.shown()?.area,
+    });
     return newestPage;
   }
   /** mayAsk: false gives nothing at once if the user has to allow the app first. */
@@ -229,6 +273,31 @@ function createEyes({
     const part = areas.toPicture(frame, near ?? frame.inside);
     return !isSame(frame.picture, picture, pixels, part);
   }
+  /** For each of these places: does it still look as in this picture? */
+  async function samePlaces(frame, places) {
+    if (frame.inBrowser) {
+      const now = browser.shown()?.area;
+      if (!now || !isInPlace(now, frame.pageArea))
+        return places.map(() => false);
+      return browser.same(
+        frame.inBrowser,
+        places.map((p) => ({ ...p, x: p.x - now.x, y: p.y - now.y })),
+      );
+    }
+    const seen = await sight.look(undefined, true);
+    const windows = [seen, ...seen.others];
+    const isThere =
+      seen.page === frame.page &&
+      windows.some(
+        (o) =>
+          o.app.pid === frame.app.pid &&
+          isInPlace(o.w ?? o.window, frame.window),
+      );
+    if (!isThere) return places.map(() => false);
+    const { picture } = await sight.shoot(seen);
+    const parts = places.map((p) => areas.toPicture(frame, p));
+    return sameParts(frame.picture, picture, pixels, parts);
+  }
   /** True as well if nobody can tell. */
   const changed = (frame, at) =>
     frame && !frame.inBrowser
@@ -239,14 +308,35 @@ function createEyes({
     computer,
     sight,
     changed,
+    same: samePlaces,
     newest: () => newest,
   });
+  /** For a mark: a place in Isaac's own browser as one on the screen. */
+  async function showInPage(target, frameId, { inBrowser }) {
+    const at = browser.shown()?.area;
+    if (!at) return none("offscreen");
+    const found = await browser.find(target, inBrowser, "show");
+    const move = ({ x, y, w, h }) => ({
+      x: x + at.x,
+      y: y + at.y,
+      w,
+      h,
+      frameId,
+    });
+    return {
+      ...found,
+      ...(found.place && { place: move(found.place) }),
+      ...(found.to && { to: move(found.to) }),
+    };
+  }
   async function find(target, frameId, use, where = "screen") {
     const frame = frames.get(frameId);
-    // A number of one place must never be a click in the other.
-    if (!frame || !!frame.inBrowser !== (where === "browser"))
-      return none("unsure");
+    if (!frame) return none("unsure");
     try {
+      if (frame.inBrowser && use === "show")
+        return await within(limitMs, showInPage(target, frameId, frame));
+      // A number of one place must never be a click in the other.
+      if (!!frame.inBrowser !== (where === "browser")) return none("unsure");
       if (frame.inBrowser)
         return await within(
           limitMs,
@@ -294,7 +384,14 @@ function createEyes({
     permission: async (id) => permission(id),
     find,
     macAsks: () => within(limitMs, sight.asksOfMac()),
-    changed: async (frameId) => changed(frames.get(frameId)),
+    /** Not the same as well if nobody can tell. */
+    same: async (frameId, places) => {
+      const frame = frames.get(frameId);
+      const no = () => places.map(() => false);
+      return frame
+        ? within(limitMs, samePlaces(frame, places)).catch(no)
+        : no();
+    },
   };
 }
 

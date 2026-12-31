@@ -309,6 +309,27 @@ function createOnPages({ browser, eyes, tasks, asks, pause, all, tr }) {
       plan: async (ctx) => browse(ctx),
     },
     {
+      name: "look_at_browser",
+      description:
+        "Go to Isaac’s own browser, which is open on the screen, to see and use the page in it.",
+      risk: 0,
+      lock: "none",
+      available: () => !!browser.shown(),
+      plan: async () => ({
+        ...free,
+        act: async () => ({ status: "done", via: "browser" }),
+      }),
+    },
+    {
+      // Its lock brings the task to the screen, so there is nothing to do here.
+      name: "look_at_screen",
+      description:
+        "Leave Isaac’s own browser and go on with the person’s apps and windows.",
+      risk: 0,
+      lock: "screen",
+      plan: async () => ({ ...free, act: async () => ({ status: "done" }) }),
+    },
+    {
       name: "browser_tab",
       description:
         "List the tabs of Isaac’s own browser, switch to one, close one, or go back a page.",
@@ -357,7 +378,10 @@ function createOnPages({ browser, eyes, tasks, asks, pause, all, tr }) {
   return {
     all: new Map([...mine, ...others].map((action) => [action.name, action])),
     own: new Set(mine),
-    browse: mine.find(({ name }) => name === "browse"),
+    /** With these a task on the screen goes there. */
+    ways: mine.filter(({ name }) =>
+      ["browse", "look_at_browser"].includes(name),
+    ),
     forStep,
     back,
   };

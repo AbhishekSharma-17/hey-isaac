@@ -116,6 +116,12 @@ function createWorker(desk) {
       // Or the step that was on its way is done once more.
       if (memo.replay?.fixed) Object.assign(memo, { trail, touched });
     }
+    // They look at Isaac's own browser, so that is where they mean.
+    if (memo.place === "screen" && (await beginsAtBrowser(run, memo))) {
+      if (!alive(run)) return;
+      memo.wasAtBrowser = true; // only once, or it would never get to an app
+      if (!desk.toBrowser(run)) return;
+    }
     if (memo.place === "screen") {
       if (desk.isRecording?.())
         return pause(run, "Finish the recording first, then say carry on.");
@@ -475,13 +481,25 @@ function createWorker(desk) {
     return true;
   }
 
+  async function beginsAtBrowser(run, memo) {
+    const { wasAtBrowser, acted, replay, phrase, early } = memo;
+    if (wasAtBrowser || acted || replay) return false;
+    if ((early?.picture?.place ?? desk.lookedAt()) !== "browser") return false;
+    const { step, wish } = phrase ?? {};
+    // “Open Notes” needs no page. But “scroll down” does, and so does “close this pop-up”,
+    // which is no app.
+    if (step) return step.action === "scroll";
+    if (!wish || wish.press) return true;
+    return !(await meant(run, wish)).step;
+  }
+
   async function look(run) {
     const { place } = book.memo(run.id);
     if (place === "none") return null;
     const where = place === "browser" ? { where: "browser" } : {};
     const memo = book.memo(run.id);
     // Eyes may ask first, and that question may wait behind another one.
-    const taken = place === "screen" && memo.early?.picture;
+    const taken = memo.early?.picture?.place === place && memo.early.picture;
     if (taken) memo.early = { ...memo.early, picture: null };
     const seen =
       (taken && (await taken.view)) ||
@@ -650,7 +668,8 @@ function createWorker(desk) {
     memo.early = null;
     if (!thought) return null;
     const end = () => thought.stop.abort();
-    if (epoch !== 0 || thought.role !== role) return void end();
+    if (epoch !== 0 || thought.role !== role || thought.place !== memo.place)
+      return void end();
     const { view, failed, last, stepId, corrections } = input;
     if (failed || last || stepId || corrections.length) return void end();
     stop.signal.addEventListener("abort", end, { once: true });

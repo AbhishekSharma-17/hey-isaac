@@ -9,6 +9,7 @@ const { failure, fault } = require("./faults");
 const { createHandles } = require("./handles");
 const { checkInput } = require("./inputs");
 const { createJudge } = require("./judge");
+const { createLasting } = require("./lasting");
 const { createMemos } = require("./memos");
 const { createOnPages } = require("./on-pages");
 const { createOnPeople } = require("./on-people");
@@ -115,6 +116,7 @@ function createGate({
     isWatching: () => !!logins?.isWatching(),
   });
   const memos = createMemos({ tasks, personal });
+  const lasting = createLasting({ personal });
   const handles = createHandles();
   const undos = new Map();
   /** How much the user wants to be asked. If nobody knows, everything is. */
@@ -198,6 +200,8 @@ function createGate({
     const kind = strictest(found);
     if (!kind) return null;
     const { seen } = plan;
+    const always = lasting.scopeOf(found, plan, me);
+    const offers = always ? ["always"] : plan.offers;
     const view = eyes.latest(where);
     const blind = kind === "unclear" && seen?.place && view?.picture;
     return {
@@ -208,7 +212,8 @@ function createGate({
         target: plan.target ?? "",
         content: plan.content ?? step.action,
         receipt: receiptOf(kind, plan),
-        ...(plan.offers?.length && { offers: plan.offers }),
+        ...(offers?.length && { offers }),
+        ...(always && { always }),
       },
       more: {
         fromTool: me.fromTool,
@@ -354,7 +359,9 @@ function createGate({
       if (approved && !asked)
         throw fault("stale", "Something else is there now. Nothing was done.");
       const isFree =
-        asked && isSpared(asked.question.kind, wanted(), { ...me, ...plan });
+        asked &&
+        (isSpared(kind, wanted(), { ...me, ...plan }) ||
+          (!maybe && lasting.isAllowed(asked.question.always)));
       if (asked && !isFree && print !== approved) {
         await other(async () => {}); // a stopped task asks nothing
         if (memos.declined(taskId, epoch, print))
@@ -371,6 +378,10 @@ function createGate({
         }
         approved = print;
         lasts = answer.lasts;
+        if (lasts === "always" && asked.question.always)
+          await lasting
+            .save(asked.question.always)
+            .catch((e) => console.error("“Always” couldn’t be saved:", e));
         ctx.pid = plan.seen?.app.pid;
         continue; // look again: it may be different by now (SAF-8)
       }
@@ -506,7 +517,7 @@ function createGate({
     actions: (where) =>
       [
         ...(where === "browser" && pages ? pages.all : all).values(),
-        ...(where !== "browser" && pages ? [pages.browse] : []),
+        ...(where !== "browser" && pages ? pages.ways : []),
       ]
         .filter((a) => a.available?.() ?? true)
         .map(

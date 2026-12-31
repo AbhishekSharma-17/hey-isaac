@@ -266,13 +266,85 @@ test("a mark may be loose, and says so", async () => {
     x2: 200 * scale,
     y2: 350 * scale,
   });
-  assert.deepEqual([box.loose, box.by], [true, "pixels"]);
+  assert.deepEqual([box.loose, box.by], [undefined, "pixels"]);
   for (const [side, value] of Object.entries({ x: 200, y: 300, w: 200, h: 50 }))
     assert.ok(Math.abs(box.place[side] - value) < 1e-6);
   c.change({ controls: [button("save", "Save", 100, { hidden: true })] });
   assert.equal((await show({ ref: 1 })).none, "offscreen");
   c.change({ controls: [button("save", "Save", 300)] });
-  assert.equal((await show({ x: 400, y: 300 })).none, "gone");
+  const { picture, ...shot } = view;
+  const other = { ...shot, picture: Buffer.from("other"), hidden: 0 };
+  c.next("capture", { answer: other });
+  assert.equal((await show({ x: 400, y: 300 })).none, "unsure");
+});
+
+test("SHW-4 a mark takes the exact edges of the thing that a model points at", async () => {
+  const { eyes, view } = await seen({
+    controls: [
+      button("row", "Anna Lee, Berlin", 100, { role: "row", w: 400, h: 60 }),
+      button("save", "Save", 110, { x: 300 }),
+    ],
+    words: [
+      word("Chart", 500, 400),
+      word("Total", 200, 500),
+      word("Total", 600, 500),
+    ],
+  });
+  const scale = view.width / view.area.w;
+  const at = (x, y, x2, y2) => ({
+    x: x * scale,
+    y: y * scale,
+    ...(x2 && { x2: x2 * scale, y2: y2 * scale }),
+  });
+  const show = async (target) => {
+    const { place, loose } = await eyes.find(target, 1, "show");
+    return [place.x, place.y, place.w, place.h, !!loose].map((v) =>
+      typeof v === "number" ? Math.round(v) : v,
+    );
+  };
+  // A few points beside it, and roughly drawn around it.
+  assert.deepEqual(await show(at(296, 120)), [300, 110, 80, 24, false]);
+  assert.deepEqual(await show(at(290, 104, 385, 140)), [
+    300,
+    110,
+    80,
+    24,
+    false,
+  ]);
+  assert.deepEqual(await show(at(100, 130)), [40, 100, 400, 60, false]);
+  // Nothing is known there.
+  assert.deepEqual(await show(at(800, 600)), [800, 600, 0, 0, true]);
+  // A picture has no edges, so the area counts as it was given.
+  assert.deepEqual(await show(at(700, 300, 900, 450)), [
+    700,
+    300,
+    200,
+    150,
+    false,
+  ]);
+  // An arrow from an empty place to a thing points at the thing.
+  const arrow = { tool: "arrow", ...at(800, 600, 330, 120) };
+  assert.deepEqual(await show(arrow), [300, 110, 80, 24, false]);
+  // Misread words, and words that stand there twice: the place decides.
+  assert.deepEqual(await show({ words: "Sve", ...at(330, 120) }), [
+    300,
+    110,
+    80,
+    24,
+    false,
+  ]);
+  assert.deepEqual(await show({ words: "Total", ...at(620, 505) }), [
+    600,
+    500,
+    60,
+    12,
+    false,
+  ]);
+  const twice = await eyes.find({ words: "Total" }, 1, "show");
+  assert.deepEqual(twice, { none: "several", matches: 2 });
+  // For a click nothing of this holds.
+  const click = await eyes.find({ words: "Sve", ...at(330, 120) }, 1, "act");
+  assert.ok(click.none);
 });
 
 test("words the reader isn't sure of don't count", async () => {

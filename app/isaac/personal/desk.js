@@ -438,7 +438,9 @@ function createDesk({
 
     // ---- Commands
     async commands() {
-      if (!commands) return { tools: [], allowed: [], shortcuts: [] };
+      // What “Always allow” in a question covers (hands/lasting.js)
+      const always = personal.get("alwaysAllowed");
+      if (!commands) return { tools: [], allowed: [], shortcuts: [], always };
       const [tools, allowed, shortcuts] = await Promise.all([
         personal.get("commands") ? commands.tools() : [],
         commands.allowed(),
@@ -448,6 +450,7 @@ function createDesk({
         tools: tools.map((t) => ({ ...t, name: toolNames[t.name] ?? t.name })),
         allowed: allowed.map((a) => ({ ...a, folder: fromHome(a.folder) })),
         shortcuts,
+        always,
       };
     },
     async allowFolder() {
@@ -455,6 +458,12 @@ function createDesk({
       if (folder) await commands.allow(folder);
     },
     removeAllowed: (id) => commands.remove(id),
+    /** Isaac asks again the next time. */
+    async askAgain({ kind, app, site }) {
+      const isIt = (a) => a.kind === kind && a.app === app && a.site === site;
+      const left = personal.get("alwaysAllowed").filter((a) => !isIt(a));
+      await set("alwaysAllowed", left);
+    },
 
     // ---- Other programs
     async outside() {

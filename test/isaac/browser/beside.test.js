@@ -77,6 +77,115 @@ test("CTL-1 changing the browser task lets go of no key of the task on the scree
   assert.equal(letGo(), before + 1);
 });
 
+const shop = "https://shop.example/";
+const popUp = () => ({
+  [shop]: [control("button", "Close"), control("button", "Join now")],
+});
+
+test("EYE-6 what is said while Isaac’s own browser has the keyboard is about its page", async (t) => {
+  const { browser, now } = pretendBrowser(popUp(), {
+    url: shop,
+    shown: "front",
+  });
+  const w = joined({
+    browser,
+    think: async ({ view }, round) =>
+      round === 1
+        ? {
+            steps: [
+              step("press", { ref: refOf(view, "Close"), words: "Close" }),
+            ],
+          }
+        : { text: "Closed." },
+  });
+  t.after(w.end);
+  w.type("Close this pop-up");
+  await w.until("the answer", () => w.said().includes("Closed."));
+  assert.deepEqual(
+    w.rounds.map((r) => r.view.where),
+    ["browser", "browser"],
+  );
+  assert.equal(now.did[0].do, "click");
+});
+
+test("EYE-6 from the browser a task gets to an app, and doesn’t go back by itself", async (t) => {
+  const { browser } = pretendBrowser(popUp(), { url: shop, shown: "front" });
+  const w = joined({
+    browser,
+    think: async ({ view }) =>
+      view.where === "browser"
+        ? { steps: [step("open_app", { input: { app: "Demo" } })] }
+        : { text: "It is open." },
+  });
+  t.after(w.end);
+  w.type("Look what my notes say about the trip and tell me");
+  await w.until("the answer", () => w.said().includes("It is open."));
+  assert.deepEqual(
+    w.rounds.map((r) => r.view.where),
+    ["browser", "screen"],
+  );
+});
+
+test("EYE-6 a picture of the screen says that the browser is open, and one step leads there and back", async (t) => {
+  const { browser } = pretendBrowser(popUp(), { url: shop, shown: "behind" });
+  const w = joined({
+    browser,
+    think: async (_, round) =>
+      [
+        { steps: [step("look_at_browser")] },
+        { steps: [step("look_at_screen")] },
+        { text: "Seen both." },
+      ][round - 1],
+  });
+  t.after(w.end);
+  w.type("What is in this window and on my screen");
+  await w.until("the answer", () => w.said().includes("Seen both."));
+  assert.deepEqual(
+    w.rounds.map((r) => r.view.where),
+    ["screen", "browser", "screen"],
+  );
+  assert.deepEqual(w.rounds[0].view.own, { title: "Page", page: shop });
+  assert.equal(w.rounds[1].view.own, undefined);
+  assert.equal(w.asked.length, 0);
+});
+
+test("EYE-6 a hidden browser is neither told nor offered", async (t) => {
+  const { browser } = pretendBrowser(popUp(), { url: shop });
+  const w = joined({ browser, think: async () => ({ text: "Fine." }) });
+  t.after(w.end);
+  w.type("How does it look today");
+  await w.until("the answer", () => w.said().includes("Fine."));
+  assert.equal(w.rounds[0].view.own, undefined);
+  assert.equal(w.rounds[0].view.where, "screen");
+});
+
+test("SHW-4 a mark in the page of Isaac’s browser lies where the window is", async () => {
+  const { browser, now } = pretendBrowser(popUp(), {
+    url: shop,
+    shown: "behind",
+  });
+  const eyes = createEyes({
+    computer: computer({}),
+    gate: pretend("gate", {}),
+    store: { get: () => undefined, set: async () => ({ ok: true }) },
+    browser,
+    settleMs: 0,
+    pixels: () => ({ width: 1, height: 1, data: Buffer.alloc(4) }),
+  });
+  await eyes.capture();
+  const { frameId, controls } = await eyes.capture({ where: "browser" });
+  const target = { tool: "box", ref: 1, words: "Close" };
+  const { place } = await eyes.find(target, frameId, "show");
+  const { x, y, w, h } = controls[0];
+  assert.deepEqual(place, { x: x + 200, y: y + 150, w, h, frameId });
+  assert.deepEqual(await eyes.same(frameId, [place]), [true]);
+  // A click still needs to say that it means the page.
+  assert.equal((await eyes.find(target, frameId, "act")).none, "unsure");
+  now.shown = undefined;
+  assert.equal((await eyes.find(target, frameId, "show")).none, "offscreen");
+  assert.deepEqual(await eyes.same(frameId, [place]), [false]);
+});
+
 test("EYE-7 looks at the browser don't use up the pictures of the screen, or the other way round", async () => {
   const { browser } = pretendBrowser(
     { "https://a.example/": [control("button", "Next")] },

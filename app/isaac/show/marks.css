@@ -19,11 +19,11 @@ body {
 .mark .edge {
   stroke: var(--color-mark-edge);
   stroke-opacity: 0.35;
-  stroke-width: 3.75;
+  stroke-width: 5;
 }
 .mark .ink {
   stroke: var(--color-mark);
-  stroke-width: 2.25;
+  stroke-width: 3.25;
 }
 .mark .tip {
   fill: var(--color-mark);

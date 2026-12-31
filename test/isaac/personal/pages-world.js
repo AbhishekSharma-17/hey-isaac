@@ -29,12 +29,24 @@ const speechModels = {
     { id: "scribe_v2", name: "Scribe v2", usdPerHour: 0.2 },
   ],
   openai: [{ id: "whisper-1", name: "whisper-1", usdPerHour: 0.36 }],
-  openrouter: [],
+  openrouter: [
+    {
+      id: "maker/live",
+      name: "maker/live",
+      usdPerHour: 0.22,
+      isByTime: true,
+    },
+  ],
   "server-1": [],
 };
 const offered = {
   ...speechModels,
   openrouter: [
+    {
+      ...speechModels.openrouter[0],
+      name: "Maker: Live",
+      live: "elevenlabs_scribe",
+    },
     { id: "maker/other", name: "Maker: Other", usdPerHour: 0 },
     { id: "maker/hears", name: "Maker: Hears" },
   ],

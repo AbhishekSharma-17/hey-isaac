@@ -38,7 +38,9 @@ function createListening(desk) {
     at >= memo.spokenAt &&
     at - memo.spokenAt < limits.join;
   // Everything else begins while they still speak, like a person who listens.
-  const mustWait = (risky) => risky && speaking.size > 0;
+  // allowedAt: they said yes to it while they spoke. Only what they say since counts.
+  const mustWait = (risky, allowedAt = 0) =>
+    risky && [...speaking.values()].some((s) => s.at > allowedAt);
   const lastSign = () =>
     Math.max(0, ...[...speaking.values()].map((s) => s.sign));
 
@@ -98,10 +100,10 @@ function createListening(desk) {
       desk.early.start(utteranceId);
       desk.macQuestion.start(utteranceId);
     });
-    ear?.on("Partial", ({ utteranceId, text }) => {
+    ear?.on("Partial", ({ utteranceId, text, open }) => {
       const s = speaking.get(utteranceId);
       if (s) speaking.set(utteranceId, { ...s, sign: Date.now() });
-      desk.early.hear(utteranceId, text);
+      if (!open) desk.early.hear(utteranceId, text);
     });
     ear?.on("NoWords", ({ utteranceId }) => done(utteranceId));
     ear?.on("MicState", (next) => {

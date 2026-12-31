@@ -18,7 +18,7 @@ const {
 const LONGEST = 1568; // more is made smaller by some models, and then small text blurs
 const TRIES = 4;
 const TITLE = 30; // points. The title bar says nothing about the contents
-const OTHERS = 3; // apps that are read beside the one in front
+const OTHERS = 6; // windows that are read beside the one in front
 const LITTLE = 24; // points. What looks out less than that says nothing
 
 /** Why there is no picture. `held` and `message` go out as a Held. */
@@ -110,7 +110,7 @@ function createSight({
     page,
     ...controls.flatMap((c) => [c.name, c.near, c.state?.value]),
     ...texts.map((t) => t.text),
-    ...others.flatMap((o) => [o.page, ...o.texts.map((t) => t.text)]),
+    ...others.flatMap((o) => [o.page, o.title, ...o.texts.map((t) => t.text)]),
   ];
 
   /**
@@ -128,7 +128,9 @@ function createSight({
    */
   async function readOther(w) {
     try {
-      const options = { max: 300, budgetMs: 700, texts: true };
+      const { x, y, w: wide, h } = w;
+      const at = { x, y, w: wide, h };
+      const options = { max: 300, budgetMs: 700, texts: true, at };
       const r = await computer.read(w.pid, options);
       const { app, controls, texts = [], web, webAreas = [] } = r;
       const isRead =
@@ -140,9 +142,8 @@ function createSight({
       if (!isRead || permission(app) === "no") return null;
       if (isManager(app) || isClipboardTool(app)) return null;
       if (controls.some(isPassword)) return null;
-      const page = isBrowser(app)
-        ? (await computer.page.address(app.pid))?.url
-        : null;
+      // Its address bar is asked only for the window that it works in.
+      const page = isBrowser(app) ? openIn(webAreas).find(Boolean) : null;
       if (isBrowser(app) && !page && !r.window.modal) return null;
       if ([page, ...openIn(webAreas)].some((a) => a && isPrivatePage(a)))
         return null;
@@ -150,6 +151,7 @@ function createSight({
       return {
         w,
         app,
+        title: isPrivateTitle(r.window.title ?? "") ? "" : r.window.title,
         controls,
         texts,
         closed,
@@ -161,14 +163,13 @@ function createSight({
   }
   /** Those that one can see, with the parts of them that look out. */
   async function readOthers(candidates, windows) {
-    const pids = new Set();
+    let count = 0;
     const shown = candidates.flatMap((w) => {
       const over = windows.slice(0, windows.indexOf(w));
       const parts = over
         .reduce((all, o) => all.flatMap((p) => areas.without(p, o)), [w])
         .filter((p) => p.w >= LITTLE && p.h >= LITTLE);
-      if (!parts.length || pids.has(w.pid) || pids.size >= OTHERS) return [];
-      pids.add(w.pid);
+      if (!parts.length || ++count > OTHERS) return [];
       return [{ w, parts }];
     });
     const read = await Promise.all(shown.map(({ w }) => readOther(w)));
@@ -269,9 +270,7 @@ function createSight({
     const others =
       all && display
         ? await readOthers(
-            windows.filter(
-              (w) => !isShown(w) && w.layer < BAR && w.pid !== app.pid,
-            ),
+            windows.filter((w, i) => !isShown(w) && w.layer < BAR && i !== at),
             windows,
           )
         : [];

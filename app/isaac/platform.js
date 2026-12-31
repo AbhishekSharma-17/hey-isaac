@@ -80,6 +80,7 @@ const later = [
   "shortcuts.run",
   "icons.list", // the programs with an icon at the right end of a Mac's menu bar
   "icons.menu",
+  "files.binAsks", // does the Finder ask by itself before it empties the Bin?
   "voiceOver", // is it on? Only a Mac has it
   // A question of macOS about a permission, only for Tasks and only on the user's words.
   // read() -> { text, buttons: [name] } or null. answer({ text, button }) presses one
@@ -105,7 +106,7 @@ const later = [
   //   It only looks and never makes macOS ask for something
   "logins.state",
   // page() -> { pageId, windowId, site: "https://…", asks: "username"|"password"|"both" }
-  //   or { refused: "no_browser"|"no_box"|"cannot_check"|"not_secure"|"in_a_frame", site? }. pageId is another
+  //   or { refused: "no_browser"|"no_box"|"cannot_check…"|"not_secure"|"in_a_frame", site? }. pageId is another
   //   one for another browser, window, tab, document or navigation, and windowId for
   //   another browser or window. Nothing can be read from either
   "logins.page",

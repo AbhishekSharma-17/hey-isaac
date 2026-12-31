@@ -258,7 +258,9 @@ function createLogins({
     const page = fillable(front);
     if (!page) {
       const why = front?.refused;
-      const says = unfit(tr, webAddress(front?.site)?.origin)[why];
+      // “cannot_check_window”: the rest is for the log.
+      const known = /^cannot_check/.test(why) ? "cannot_check" : why;
+      const says = unfit(tr, webAddress(front?.site)?.origin)[known];
       return { result: "needs_user", ...(says && { says, why }) };
     }
     const { place, keychain, ways, broken, locked: isLocked } = await go(look);

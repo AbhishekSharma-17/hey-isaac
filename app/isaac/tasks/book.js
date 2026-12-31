@@ -70,6 +70,7 @@ function createBook(onChange) {
         haltedAt: 0, // when it paused or asked
         isAside: false, // something else came first, and it goes on after that
         handsAt: 0, // the user's last own click or key in the same app
+        answeredAt: 0, // when they last allowed a step
         no: false, // the user said no to one of its steps
         kept: null, // { view, reply }: the first step, which came with the plan
         next: null, // the task that goes on with this one
