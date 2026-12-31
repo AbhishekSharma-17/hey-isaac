@@ -173,7 +173,7 @@ test("REC-3 nothing comes from a password manager, whether an app, a page or a t
 test("REC-3 a text that looks like a key is left out, and each run asks for it", () => {
   for (const [name, text] of [
     ["Note", key],
-    ["API key", "x7Kp2-Lm9-Qr4"],
+    ["API key", "x7Kp2-Lm9-Qr4"], // made up. gitleaks:allow
     ["Note", "my password is sunshine"],
     ["Security code", "482911"],
   ]) {

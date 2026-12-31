@@ -18,7 +18,7 @@ const draft = () => ({
   purpose: "",
   ...toSteps([
     typed("Month", "March"),
-    typed("API key", "x7Kp2-Lm9-Qr4"),
+    typed("API key", "x7Kp2-Lm9-Qr4"), // made up. gitleaks:allow
     button("Create", { after: "Invoice March" }),
     button("Delete", { window: "Invoice March" }),
   ]),
