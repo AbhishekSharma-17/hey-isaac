@@ -15,7 +15,8 @@
   <a href="#the-vault">Vault</a> ·
   <a href="#any-ai-you-like">Models</a> ·
   <a href="#you-stay-in-charge">Control</a> ·
-  <a href="#run-it">Run it</a>
+  <a href="#run-it">Run it</a> ·
+  <a href="CHANGELOG.md">What’s new</a>
 </p>
 
 <p align="center">
@@ -74,6 +75,15 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 ## Any AI you like
 
 **OpenAI · Anthropic · Google · OpenRouter · your ChatGPT plan · your own server**, or any service that speaks the OpenAI API. Use one model for everything or different ones for quick steps and big jobs, or let Isaac pick. For speech: **Nemotron** or **Whisper** on your computer, or ElevenLabs, OpenAI and OpenRouter.
+
+| What we recommend  |                                                                |
+| ------------------ | -------------------------------------------------------------- |
+| **Quick steps**    | GPT-6.1 Terra, thinking on Quick                               |
+| **Big jobs**       | GPT-6.1 Terra, thinking on Normal                              |
+| **Your voice**     | MAI Transcribe 2.5 through OpenRouter, or Nemotron on your Mac |
+| **Decision model** | Off                                                            |
+
+[Which models to use](docs/models.md) has the reasons, setups for other keys, and the settings that matter.
 
 <table>
   <tr>
