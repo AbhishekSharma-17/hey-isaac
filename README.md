@@ -52,7 +52,7 @@ flowchart TD
 | **Calling it**            | Isaac listens as soon as it opens. You can also use your own shortcuts, type, or turn on “Hey Isaac” on the Mac                                           |
 | **AI providers**          | OpenRouter, OpenAI, Anthropic, Google, your ChatGPT plan, or any OpenAI-compatible service or server, with a different model for each role if you like    |
 | **Speech to text**        | Nemotron or Whisper on your computer, or a cloud service: ElevenLabs, OpenAI, OpenRouter or your own                                                      |
-| **Working on the screen** | Clicks, scrolls, types, drags files between apps, and draws. Its own cursor shows where, in a colour you choose                                           |
+| **Working on the screen** | Clicks, scrolls, types, drags files between apps, and draws. Does several things from one look. Its own cursor shows where and says what, in a colour you choose |
 | **How much it asks**      | Three levels, from “whenever it isn’t sure” to “almost nothing: hands-free”. Paying, deleting, terms, administrator rights and passwords are always asked |
 | **Recordings**            | On the Mac: do a job once, and Isaac repeats it by the names of the buttons. No AI is needed while nothing has changed                                    |
 | **Playbooks**             | A job of its own, with instructions, memory, models and allowed apps                                                                                      |
