@@ -518,7 +518,9 @@ describe("the table in section 8", { concurrency: 64 }, () => {
     await Promise.all(
       [
         ["Allow Amazon", "yes"],
+        ["Yes, allow Ama Zon please.", "yes"],
         ["Allow", "no"],
+        ["Allow Amazon and Google", "no"],
         ["Amazon", "no"],
         ["Allow Google", "no"],
       ].map(async ([text, wanted]) => {

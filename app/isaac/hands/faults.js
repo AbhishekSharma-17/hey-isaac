@@ -53,6 +53,8 @@ const sentences = {
     "This app doesn’t tell where its cursor is. It could be in a password box, so Isaac doesn’t type there.",
   not_in_front: "Another app or window is in front now.",
   covered: "Something else is on top of it.",
+  bad_request:
+    "That can’t be done with this place or these values. Nothing was done. Look again.",
   ambiguous: "More than one fits.",
   not_found: "It isn’t there.",
   refused: "Isaac isn’t allowed to do that here.",

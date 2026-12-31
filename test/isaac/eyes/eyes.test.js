@@ -401,6 +401,17 @@ test("EYE-4 sends nothing and says why when something can't be checked", async (
       /web page/,
     ],
     [
+      "a new tab in Dia, which has no page at all",
+      web({
+        controls: [button("back", "Back", 40)],
+        web: "empty",
+        webAreas: [],
+        page: null,
+      }),
+      null,
+      /no web page in this window, as in a new tab/,
+    ],
+    [
       "a list that isn't complete",
       {},
       (c) => {

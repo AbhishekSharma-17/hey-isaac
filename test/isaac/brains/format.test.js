@@ -81,6 +81,14 @@ test("LOC-2 refuses a place outside the picture, half a place and a place from a
   unreadable(() => act("claude-haiku-5-5", { x: "left", y: 10 }));
   unreadable(() => act("someone/new", { x: 10, y: 10 }));
   unreadable(() => act("claude-haiku-5-5", { x: 1, y: 1 }, { view: null }));
+  // Tasks would turn these words down, and the whole round would be lost.
+  unreadable(() => act("claude-haiku-5-5", { words: "New" }, { view: null }));
+  const blind = act(
+    "claude-haiku-5-5",
+    { action: "fill", text: "a" },
+    { view: null },
+  );
+  assert.deepEqual(blind, { action: "fill", text: "a", effect: "none" });
   assert.match(
     explain({ positions: "none" }, "m", view()),
     /Never use x and y/,

@@ -146,7 +146,10 @@ function setup({
       await wait(420);
       hooks.onAnswer({ answer, lasts: "once" });
     });
-    return { close: () => (one.closed = true) };
+    return {
+      close: () => (one.closed = true),
+      remind: () => one.remind?.(),
+    };
   };
   const gate = part(
     "gate",

@@ -313,6 +313,46 @@ describe("the actions", { concurrency: 64 }, () => {
     assert.equal(s.mac.typed.at(-1).chord, "return");
   });
 
+  test("ACT-1 attaches in the window for choosing a file that is already open, on a page with many buttons", async () => {
+    for (const [choosing, wanted] of [
+      ["open", "done"],
+      ["save", "failed"],
+      [undefined, "failed"],
+    ]) {
+      const box = (ref, y) => ({
+        ref,
+        role: "button",
+        name: "Upload photo",
+        y,
+      });
+      const page = { controls: [box("a", 100), box("b", 200)] };
+      const window = { x: 0, y: 0, w: 800, h: 600, title: "Open", modal: true };
+      const s = setup({
+        app: { pid: 300, name: "Dia", bundle: "company.thebrowser.dia" },
+        said: "upload the mango picture there",
+        files: [{ path: "/u/Mango.jpg", name: "Mango.jpg" }],
+        window: { ...window, choosing },
+        controls: [field("Go to", ""), ...page.controls],
+      });
+      await s.perform({ action: "find_files", input: { words: "mango" } });
+      const attaching = s.perform({
+        action: "attach_file",
+        input: { file: "file 1" },
+      });
+      if (wanted === "done") {
+        while (s.mac.typed.length < 3) await wait(20);
+        s.mac.change({ window: { ...window, modal: false }, ...page });
+      }
+      const { status, message } = await attaching;
+      assert.equal(status, wanted, message);
+      assert.deepEqual(
+        s.mac.typed.map((t) => t.text ?? t.chord),
+        wanted === "done" ? [goToFolder, "/u/Mango.jpg", "return"] : [],
+      );
+      assert.ok(!s.did().includes("press"));
+    }
+  });
+
   test("ACT-1 a file's place that is typed only halfway is never confirmed", async () => {
     let s;
     const modal = { x: 0, y: 0, w: 800, h: 600, title: "Open", modal: true };

@@ -225,6 +225,7 @@ function createMac(native, { grace = GRACE, loginsFolder } = {}) {
     // Reading. `app` is a process number, without it the app in front.
     // complete: false as soon as anything was left out, `why` says what. window.id is the same as in windows.list(), null if two look the same.
     // web: null (no web page), "read", or "empty": one that can be seen says nothing, or a browser shows none. webAreas: [{ url, empty, closed, x, y, w, h }], also frames in a page. closed: an extension’s own, which nobody looked into.
+    // window.choosing: “open”, “save” or “folder” in the system's own window for choosing a file. It has no web page, whichever app opened it.
     // passwordActive: null if nobody knows, also when web is "empty".
     // With `covered` it also asks what lies on top, and marks what a click would not reach. In web pages that costs up to 25 ms a control. Without the mark it is not proof: a click looks longer.
     // covered: [refs], at most 20: asks about these as long as a click does and answers true or false. No answer: nobody knows, or it is gone.

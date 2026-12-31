@@ -172,8 +172,23 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
       : none;
   }
 
+  /** A line in the browser's list below a box. On a page with a password box it signs in. */
+  const offered = ({ controls, page, inside: [name] }) =>
+    controls.some((c) => c.role === "password box")
+      ? {
+          kinds: ["password"],
+          target: page ?? "",
+          voice: true,
+          sure: true,
+          content: name
+            ? `Choose ${quote(name)} in the browser’s list of saved logins.`
+            : "Choose this in the browser’s list of saved logins.",
+        }
+      : { ...none, sure: true };
+
   async function press({ facts, me, step }) {
     const { control, file, inside, app, web } = facts;
+    if (facts.offered) return offered(facts);
     if (control?.state?.disabled) throw fault("disabled", "");
     const name = control?.name ?? "";
     const target = quote(nameOf(control));
@@ -198,7 +213,9 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
         sure: true,
       };
     }
-    const inMenu = opensMenu || control?.role === "menu item";
+    // A page's own menu, such as the one with “Sign out”, is no way out of the browser.
+    const inMenu =
+      opensMenu || (control?.role === "menu item" && !control.inPage);
     if (inMenu || [name, ...inside].some(isCopy)) keepInside(facts);
     if (opensMenu) return none;
     // The menu of a right click offers the same as the one at the top.

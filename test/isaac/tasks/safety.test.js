@@ -361,7 +361,12 @@ test("SAF-3 “Allow Google” is left to the gate that asks for these words", a
     expiresAt: at + 60_000,
   });
   assert.equal(await w.speak("Allow Google"), "pass");
+  // A yes in other words, or misheard, must not close the question like a no.
+  for (const text of ["Allow Goo gle", "Yes, allow it", "Allow Air Cure login"])
+    assert.equal(await w.speak(text), "pass", text);
   assert.deepEqual(w.task("Sign").corrections, []);
+  await w.speak("No wait, use the other account");
+  assert.equal(w.task("Sign").corrections.length, 1);
 });
 
 test("EYE-5 a look isn’t given up while a question is open", async () => {

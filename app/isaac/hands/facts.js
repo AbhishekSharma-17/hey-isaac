@@ -13,6 +13,8 @@ const {
   total,
 } = require("./risk");
 
+const { isOfferList } = require("../sign-in");
+
 const readMs = 8000;
 const middle = ({ x, y, w, h }) => ({ x: x + w / 2, y: y + h / 2 });
 const holds = (box, { x, y }) =>
@@ -216,6 +218,13 @@ function createFacts({ computer, eyes, mayLeave = async () => true }) {
       around: aroundOf(now, focused),
     };
     if (!found) return facts;
+    // What lies below that list isn't meant, and nobody can read what is in it.
+    if (facts.app.isBrowser && (await isOffered(now.app.pid, facts.place)))
+      return {
+        ...facts,
+        offered: true,
+        inside: [step.words ?? found.name ?? ""],
+      };
     const { name } = found;
     const control =
       controlOf(found, now.controls) ??
@@ -298,6 +307,11 @@ function createFacts({ computer, eyes, mayLeave = async () => true }) {
       },
     };
   }
+
+  const isOffered = async (pid, at) =>
+    (await within(readMs, computer.windows.list())).some(
+      (w) => isOfferList(w, pid) && holds(w, at),
+    );
 
   // What a row of the Finder stands for. No answer means that nobody knows.
   async function fileOf(control, { app }) {

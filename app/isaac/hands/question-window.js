@@ -132,6 +132,8 @@ function createQuestionWindow({
         shown.close();
       },
       tell: (words) => shown.tell(words),
+      /** They said yes, but not in the way this question needs. */
+      remind: () => shown.tell(wording(ask, tr).how),
     };
   }
   open.focus = () => {

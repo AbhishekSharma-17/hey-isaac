@@ -38,12 +38,21 @@ test("the log has times, actions and codes, and nothing that was said, seen or t
   assert.equal(brains.list(), "now"); // what isn't in the log stays as it was
   const gate = log.timed("gate", { perform: async () => ({ status: "done" }) });
   await gate.perform({ taskId: "t1", step: steps[0] });
+  const answers = [
+    { held: "unchecked", message: "Another window covers this one" },
+    { held: "ask_app", message: secret },
+  ];
+  const eyes = log.timed("eyes", { capture: async () => answers.shift() });
+  await eyes.capture();
+  await eyes.capture();
   log.trouble(Error(secret));
   log.trouble(new SyntaxError(`Unexpected token in ${secret}`));
-  const [think, decide, perform, trouble] = await lines();
+  const [think, decide, perform, covered, asks, trouble] = await lines();
   assert.deepEqual([think.what, think.steps], ["brains.think", ["type"]]);
   assert.deepEqual([decide.error, decide.asks], ["slow", ["kind"]]);
   assert.deepEqual([perform.action, perform.status], ["type", "done"]);
+  assert.match(covered.why, /covers/);
+  assert.deepEqual([asks.held, asks.why], ["ask_app", undefined]);
   assert.ok(!Number.isNaN(Date.parse(trouble.at)), "the time stays");
   assert.match(trouble.places[0], /^log\.test\.js:\d+$/);
   assert.ok(!(await readFile(file, "utf8")).includes(secret));

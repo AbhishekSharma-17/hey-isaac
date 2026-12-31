@@ -1,6 +1,6 @@
 // The gate's open questions, as far as they belong to a task. A question of a
 // task that was halted gets a "no" at once, also if it opens too late.
-const { isAllow, isAnswer } = require("../yes-and-no");
+const { isAllow, isAnswer, triesToAllow } = require("../yes-and-no");
 const { quietly } = require("./time");
 const { once, bare } = require("./steps");
 
@@ -73,10 +73,14 @@ function createQuestions({ book, gate, now }) {
 
   return {
     any: () => open.size > 0,
-    /** Whether these words answer an open question, also “Allow Google”. */
+    /**
+     * Whether these words answer an open question, also “Allow Google”. A yes in the
+     * wrong words too: as a correction it would close the question like a no.
+     */
     isAnswer: (text) =>
       open.size > 0 &&
       (isAnswer(text) ||
+        triesToAllow(text) ||
         [...open.values()].some((a) => isAllow(text, a.sayWord))),
     /** Eyes and Brains ask for what they do for us. After Stop nobody needs it. */
     closeOthers() {

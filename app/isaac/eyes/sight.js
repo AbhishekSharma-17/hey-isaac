@@ -14,6 +14,7 @@ const {
   isPrivateTitle,
   isBrowser,
 } = require("./private");
+const { isOfferList } = require("../sign-in");
 
 const LONGEST = 1568; // more is made smaller by some models, and then small text blurs
 const TRIES = 4;
@@ -265,7 +266,8 @@ function createSight({
     const isShown = (w) =>
       w.dock ||
       (w.layer >= BAR && w.y <= display.y + 2 && w.h <= 50) ||
-      (w.layer === OPEN_MENU && w.pid === app.pid);
+      (w.layer === OPEN_MENU && w.pid === app.pid) ||
+      (browser && isOfferList(w, app.pid));
     // Of a window behind another a part may look out.
     const others =
       all && display
@@ -376,6 +378,8 @@ function createSight({
     const { window, page, browser, web } = seen;
     // A dialog of a browser has no page.
     const isUnread = browser && !window.modal && (web !== "read" || !page);
+    if (browser && web === "empty" && !seen.webAreas.length)
+      throw unchecked("I find no web page in this window, as in a new tab");
     if (web === "empty" || isUnread)
       throw unchecked("I can’t check this web page for passwords");
   }

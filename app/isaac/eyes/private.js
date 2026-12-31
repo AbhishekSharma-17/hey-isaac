@@ -65,7 +65,6 @@ const browserNames =
 // Only in these a window without a web page is one that couldn't be read.
 const isBrowser = ({ bundle, name }) =>
   browserIds.test(bundle ?? "") || browserNames.test(name ?? "");
-
 module.exports = {
   boxes,
   isPassword,

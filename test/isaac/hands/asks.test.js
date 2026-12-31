@@ -202,6 +202,21 @@ test("PWD-5 while a sound plays, a login needs the site and Isaac’s name", asy
   }
 });
 
+test("PWD-5 a yes in the wrong words leaves the login question open and says what it needs", async () => {
+  const s = setup({ answer: "silence" });
+  const target = "https://www.amazon.co.uk/x";
+  const answered = s.gate.ask(question("password", { target, voice: true }));
+  await wait(30);
+  let reminded = 0;
+  s.windows[0].remind = () => reminded++;
+  for (const text of ["Yes", "Allow", "Allow the login", "What time is it?"])
+    say(s, text);
+  await wait(30);
+  assert.deepEqual([reminded, s.windows[0].closed], [3, false]);
+  say(s, "Allow Ama zon");
+  assert.equal((await answered).answer, "yes");
+});
+
 test("SAF-3 “Allow” doesn’t count if the sound check fails", async () => {
   const { answer } = await during((s) => {
     s.mac.next("sound.playedBetween", { fails: "failed" });

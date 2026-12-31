@@ -166,7 +166,8 @@ enum Reader {
         let kind = kind(pid); guard kind != .native else { return false }
         let start = NSRunningApplication(processIdentifier: pid)?.launchDate ?? .distantPast
         lock.lock(); let known = woken[pid] == start || asleep[pid].map { $0.start == start && $0.until > ticks() } ?? false; lock.unlock()
-        if known { return false }
+        // The system's window for choosing a file has no page to wait for.
+        if known || (try? window(pid)).flatMap(choosing) != nil { return false }
         let app = AX.app(pid), end = ticks() + min(limit, call.left - 0.5)
         func shows() -> Bool { (try? window(pid)).flatMap { webArea($0) }.map { !AX.elements($0, kAXChildrenAttribute).isEmpty } ?? false }
         var ok = shows(); if ok { note(pid, start); return false }
@@ -183,7 +184,7 @@ enum Reader {
 
     // MARK: the list
 
-    private struct Found { var info: Info, ref: String, element: AXUIElement, row: String? = nil, filled: Bool? = nil, value: String? = nil, near: String? = nil, beside: String? = nil, covered: Bool? = nil, web = false, id: String? = nil }
+    private struct Found { var info: Info, ref: String, element: AXUIElement, row: String? = nil, filled: Bool? = nil, value: String? = nil, near: String? = nil, beside: String? = nil, covered: Bool? = nil, web = false, id: String? = nil, inPage = false }
     private struct Words { let text: String, frame: CGRect }
     private struct Page { let url: String?, frame: CGRect, empty: Bool, closed: Bool }
     /// Lies outside the window, but something in it can reach back.
@@ -232,10 +233,11 @@ enum Reader {
         }?.element : nil)
         if silent == .cannotComplete { walk.missed = "slow" }
         var out: J = [
-            "app": self.about(pid), "window": box(about.frame).merging(["id": Guard.id(of: about.frame, title: AX.string(w, kAXTitleAttribute) ?? "", pid) as Any? ?? NSNull(), "title": Info.clean(AX.string(w, kAXTitleAttribute), 200), "modal": manner.modal as Any? ?? NSNull()]) { $1 },
+            "app": self.about(pid), "window": box(about.frame).merging(["id": Guard.id(of: about.frame, title: AX.string(w, kAXTitleAttribute) ?? "", pid) as Any? ?? NSNull(), "title": Info.clean(AX.string(w, kAXTitleAttribute), 200), "modal": manner.modal as Any? ?? NSNull(), "choosing": self.choosing(w) as Any? ?? NSNull()]) { $1 },
             "controls": walk.found.map { json($0, enter) }, "complete": walk.full && walk.missed == nil, "elements": walk.seen, "ms": Int((ticks() - t0) * 1000), "waited": waited,
         ]
-        let state = web(walk)
+        // The system's own window for choosing a file shows no page, whichever app has opened it.
+        let choosing = self.choosing(w), state = choosing != nil && walk.pages.isEmpty ? nil : web(walk)
         out["web"] = state as Any? ?? NSNull(); out["webAreas"] = walk.pages.map { box($0.frame).merging(["url": $0.url as Any? ?? NSNull(), "empty": $0.empty, "closed": $0.closed]) { $1 } }
         out["passwordActive"] = passwordActive(pid, unread: state == "empty") as Any? ?? NSNull()
         if let why = walk.why ?? walk.missed { out["why"] = why }
@@ -303,6 +305,8 @@ enum Reader {
             if role == "item", full.name.isEmpty, web { full.name = Info.clean(Info.text(inside: i.children, limit: 8)) }
             var f = Found(info: full, ref: Things.shared.ref(e, pid: k.pid, role: i.role, name: i.name, row: row), element: e, row: row?.name, web: web)
             if i.isBox { f.filled = filled(e); if web { f.id = AX.string(e, "AXDOMIdentifier") } } else { f.value = value(e, i) }     // what the page calls it can say that it takes a password
+            // Only what a page draws has classes. The browser's own menus are no part of it.
+            if role == "menu item", web { f.inPage = AX.raw(e, "AXDOMClassList").1 == .success }
             if !(role == "menu item" && full.name.isEmpty) { k.found.append(f) }       // separators
             if role == "row" { row = (e, i.name) }
         }
@@ -339,6 +343,16 @@ enum Reader {
         let (v, err) = AX.many(w, [kAXModalAttribute, kAXRoleAttribute, kAXIdentifierAttribute]), panel = ["open-panel", "save-panel"].contains(AX.string(v[2]) ?? "")
         if panel || AX.string(v[1]) == "AXSheet" || (v[0] as? NSNumber)?.boolValue == true { return (true, panel) }
         return (err == .success && !v.contains(where: AX.failed) ? false : nil, false)
+    }
+    /// "open" or "save": the system's own window for choosing a file, or one that belongs to it. "folder": its small one for typing a place, if it stands alone.
+    private static func choosing(_ w: AXUIElement) -> String? {
+        var at: AXUIElement? = w
+        let alone = AX.string(w, kAXIdentifierAttribute) == "GoToWindow" ? "folder" : nil
+        for _ in 0..<4 {
+            guard let e = at else { return alone }
+            switch AX.string(e, kAXIdentifierAttribute) { case "open-panel": return "open"; case "save-panel": return "save"; default: at = AX.element(e, kAXParentAttribute) }
+        }
+        return alone
     }
     /// nil: nobody knows, because the app does not say where the cursor is, or its page was not read.
     private static func passwordActive(_ pid: pid_t, unread: Bool) -> Bool? {
@@ -435,6 +449,7 @@ enum Reader {
         if let n = f.near { j["near"] = n }
         if let i = f.id, !i.isEmpty { j["id"] = i }
         if let c = f.covered { j["covered"] = c }
+        if f.inPage { j["inPage"] = true }
         if let enter, CFEqual(f.element, enter) { j["default"] = true }
         if !f.info.enabled { state["disabled"] = true }
         if f.info.focused { state["focused"] = true }

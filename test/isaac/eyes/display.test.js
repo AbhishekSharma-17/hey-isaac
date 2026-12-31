@@ -115,6 +115,44 @@ test("EYE-3 of other apps’ windows nothing is in the picture, before or behind
   assert.doesNotMatch(text, /Behind|Before|Notice|made-up-secret|Password/);
 });
 
+test("EYE-3 a browser’s own list of saved logins is in the picture, any other window like it is not", async () => {
+  const chrome = { pid: 100, name: "Chrome", bundle: "com.google.Chrome" };
+  const page = { url: "https://www.shop.example/login" };
+  const list = { x: 650, y: 380, w: 286, h: 144, layer: 102 };
+  const words = [word("Saved account", 700, 400)];
+  for (const [app, pid, isThere] of [
+    [chrome, 100, true],
+    [chrome, 3, false],
+    [{ ...chrome, name: "Demo", bundle: "test.demo" }, 100, false],
+  ]) {
+    const { eyes } = wide({ app, page, words }, { over: [win(pid, list)] });
+    const text = shows(await eyes.capture());
+    assert.equal(text.includes("Saved account"), isThere, `${app.name} ${pid}`);
+  }
+});
+
+test("EYE-3 the window for choosing a file is seen in a browser, a dialog whose page can’t be read is not", async () => {
+  const chrome = { pid: 100, name: "Chrome", bundle: "com.google.Chrome" };
+  const words = [word("Mango.jpg", 300, 300)];
+  const window = { ...front, title: "", modal: true };
+  for (const [web, passwordActive, isSeen] of [
+    [null, false, true], // as the library says it for the system's own window
+    ["empty", null, false],
+  ]) {
+    const { eyes, c } = wide({ app: chrome, page: null, window, words });
+    const { read } = c;
+    c.read = async (...given) => {
+      const seen = await read(...given);
+      return seen.app.pid === 100
+        ? { ...seen, web, webAreas: [], passwordActive }
+        : seen;
+    };
+    const view = await eyes.capture();
+    assert.equal(!!view.picture, isSeen, view.message);
+    if (isSeen) assert.match(shows(view), /Mango/);
+  }
+});
+
 /** Another app with a window of its own, as the library reads it. */
 const ask = { x: 650, y: 380, w: 300, h: 200 };
 const ok = button("ok", "OK", 520, { x: 800 });

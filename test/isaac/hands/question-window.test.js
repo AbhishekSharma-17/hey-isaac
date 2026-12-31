@@ -154,7 +154,7 @@ function opened(more, options) {
     tr,
     ...options,
   });
-  const { close } = open(ask(more), {
+  const { close, remind } = open(ask(more), {
     onShown: () => heard.push("shown"),
     onFailed: () => heard.push("failed"),
     onAnswer: (answer) => heard.push(answer),
@@ -165,8 +165,28 @@ function opened(more, options) {
     return { from, win };
   };
   const { focus } = open;
-  return { close, count: () => made, focus, heard, ipcMain, now, ...now() };
+  return {
+    close,
+    remind,
+    count: () => made,
+    focus,
+    heard,
+    ipcMain,
+    now,
+    ...now(),
+  };
 }
+
+test("PWD-5 it says again what the question needs", () => {
+  const { remind, win } = opened({
+    answers: "click_or_voice",
+    sayWord: "amazon",
+  });
+  remind();
+  assert.deepEqual(win.sent, [
+    ["isaac:question-note", "Say “Allow Amazon”, or click."],
+  ]);
+});
 
 test("SAF-2 the question window never has the keyboard", () => {
   const { win } = opened();

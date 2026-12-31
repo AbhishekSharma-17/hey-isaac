@@ -102,6 +102,20 @@ test("PWD-8 for 2 minutes Isaac copies nothing out of the browser, by no key, me
   }
 });
 
+test("PWD-8 a page’s own menu works right after a login, but not what copies in it", async () => {
+  for (const [name, inPage, wanted] of [
+    ["Sign out", true, "done"],
+    ["Sign out", undefined, "refused"],
+    ["Copy password", true, "refused"],
+  ]) {
+    const item = box({ role: "menu item", name, inPage, state: {} });
+    const s = await signedIn({ controls: [item] });
+    const { frameId } = await s.eyes.capture();
+    const got = await s.perform({ action: "press", ref: 1 }, { frameId });
+    assert.equal(got.status, wanted, `${name} ${inPage}: ${got.message}`);
+  }
+});
+
 test("PWD-8 other keys go on, other apps may copy, and after 2 minutes the browser may too", async () => {
   const s = await signedIn({ controls: [box()] });
   for (const chord of ["primary+a", "primary+l", "tab", "primary+t"])

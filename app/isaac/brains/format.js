@@ -228,6 +228,7 @@ function read(
     const from1 = point(at.x, at.y);
     const to = point(at.x2, at.y2);
     if (from.words != null && typeof from.words !== "string") no();
+    if (from.words && !view) no(); // nobody can look for them
     return {
       ...(at.ref !== null && { ref: at.ref }),
       ...pick(from, ["words"]),

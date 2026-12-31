@@ -46,6 +46,38 @@ function createOnScreen({
     }
     return false;
   }
+  /**
+   * Until something new is there and stands still. Models ask for seconds by guess, and
+   * often it had come before they asked. So it ends soon if nothing moves. What takes
+   * longer, such as a download, they wait for again.
+   */
+  async function arrival(longest, isOver) {
+    const looks = () =>
+      readApp().then(
+        ({ controls, texts = [], window }) =>
+          JSON.stringify([
+            window?.title,
+            controls.map((c) => [c.name, c.x, c.y, c.state?.value]),
+            texts.map((t) => t.text),
+          ]),
+        () => null,
+      );
+    const began = Date.now();
+    const quiet = longest > 5000 ? 5000 : 1500;
+    let was = await looks();
+    let changedAt = null; // when something new came first
+    let still = 0;
+    while (Date.now() < began + longest && !isOver()) {
+      await later(Math.min(250, Math.max(0, began + longest - Date.now())));
+      const now = await looks();
+      still = now === was ? still + 1 : 0;
+      if (now !== was) changedAt ??= Date.now();
+      was = now;
+      // A film or a clock never stands still.
+      if (changedAt && (still >= 2 || Date.now() > changedAt + 2500)) return;
+      if (!changedAt && Date.now() >= began + quiet) return;
+    }
+  }
   // “Done” means that something is different now. For a step that can't be taken
   // back, no visible change means that nobody knows.
   async function check(result, seen, lasting, pid) {
@@ -485,14 +517,18 @@ function createOnScreen({
     },
     {
       name: "wait",
-      description: "Wait until something has loaded.",
+      description:
+        "Only while the picture shows that something is still loading. It ends by itself once that is there. Never after a click just to look: the next picture is a new one anyway.",
       input: { seconds: number(0.1, 30) },
       risk: 0,
       lock: "none",
-      plan: async ({ input }) => ({
+      plan: async ({ input, where }) => ({
         kinds: [],
-        act: async () => {
-          await later((input.seconds ?? 1) * 1000);
+        act: async ({ isOver }) => {
+          const longest = (input.seconds ?? 1) * 1000;
+          await (where === "browser"
+            ? later(longest)
+            : arrival(longest, isOver));
           return { status: "done" };
         },
       }),

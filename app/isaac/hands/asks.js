@@ -5,7 +5,13 @@ const { randomUUID } = require("node:crypto");
 const { siteName, webAddress } = require("./address");
 const { within } = require("./faults");
 const { howToAnswer } = require("./table");
-const { isAllow, isNamed, isNo, isYes } = require("../yes-and-no");
+const {
+  isAllow,
+  isNamed,
+  isNo,
+  isYes,
+  triesToAllow,
+} = require("../yes-and-no");
 
 const answerMs = 60_000; // SAF-2
 const paintMs = 10_000;
@@ -202,7 +208,11 @@ function createAsks({ computer, openWindow, tr }) {
       isAllow(text, sayWord) ||
       isAllow(text, sayWord, tr("Allow")) ||
       (item.how.anyYes && isYes(text));
-    if (!isAccepted) return;
+    if (!isAccepted) {
+      // Silence would look as if nobody had heard them.
+      if (isYes(text) || triesToAllow(text)) item.window?.remind?.();
+      return;
+    }
     if (source === "spoken")
       return heardYes(item, given, named || isNamed(text));
     // Only the user's keys reach the bar: no step of Isaac's can type there.

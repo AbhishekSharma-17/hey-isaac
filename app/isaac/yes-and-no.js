@@ -83,9 +83,19 @@ const row = (...lists) => {
 /** Agrees with a question that any clear yes may answer. */
 const isYes = row(yes, goOn);
 const isNo = among(no, stop);
-/** “Allow”, or for a login “Allow Google”. */
+const joined = (text) => bare(text).replaceAll(" ", "");
+/** “Allow”, or for a login “Allow Google”. Speech may write a name as two words: “Air QR”. */
 const isAllow = (text, sayWord = "", word = "Allow") =>
-  [bare(text), withoutName(text)].includes(bare(`${word} ${sayWord}`));
+  [text, withoutName(text)].some(
+    (t) =>
+      joined(bare(t).replace(/^yes | please$/g, "")) ===
+      joined(`${word} ${sayWord}`),
+  );
+/** Meant as a yes, even if it isn't the one the question wants: “allow the login”. */
+const triesToAllow = (text) =>
+  /^(?:(?:yes|yeah|ok|okay|sure|please) )*(?:allow|approved?)(?: \S+){0,4}$/.test(
+    withoutName(text),
+  );
 /** A bare yes or no. It belongs to the open question, and only the gate judges it. */
 const isBareYes = row(yes);
 const isBareNo = among(no);
@@ -101,5 +111,6 @@ module.exports = {
   isNo,
   isYes,
   stop,
+  triesToAllow,
   withoutName,
 };

@@ -5,4 +5,10 @@ const signIn = "Please sign in, then say carry on.";
 const mayShow =
   "This may show the password that was just filled in, so I’m not reading it. Say carry on in 2 minutes.";
 
-module.exports = { mayShow, signIn };
+/**
+ * What Chrome, Dia and their like offer below a box: saved logins, addresses, earlier
+ * words. A window of its own that nobody can read. It shows a password only as dots.
+ */
+const isOfferList = (w, pid) => w.pid === pid && w.layer === 102;
+
+module.exports = { isOfferList, mayShow, signIn };

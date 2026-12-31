@@ -182,16 +182,18 @@ function createOnPeople({ computer, handles, facts, write, memos }) {
   async function planFile(ctx) {
     const { path, label } = handles.get("file", ctx.input.file);
     const seen = await here(ctx, ctx.pid);
+    // Somebody may have pressed the button already.
+    const isThere = seen.window.choosing === "open";
     const buttons = seen.controls.filter(
       (c) =>
         !isBox(c) &&
         attachButton.test(c.name) &&
         risks(c.name).every((kind) => kind === "share"),
     );
-    if (buttons.length !== 1)
+    if (!isThere && buttons.length !== 1)
       throw fault(
         "failed",
-        "I don’t see one button for files. Press it first.",
+        "I don’t see one button for files. Press the right one, and then use attach_file again while the window for choosing a file is open.",
       );
     const { app } = seen;
     const inDialog = async () => {
@@ -202,14 +204,16 @@ function createOnPeople({ computer, handles, facts, write, memos }) {
       // A page has the file as soon as it is chosen. In an app for messages it
       // still has to be sent, and that question names the file.
       kinds:
-        !seen.web && ["messenger", "mail"].includes(app.kind) ? [] : ["share"],
+        !isThere && !seen.web && ["messenger", "mail"].includes(app.kind)
+          ? []
+          : ["share"],
       target: label,
       content: path,
-      receipt: [{ label: "Button", value: buttons[0].name }],
+      receipt: isThere ? [] : [{ label: "Button", value: buttons[0].name }],
       seen,
       act: async ({ touch }) => {
         const keys = (chord) => touch("keys", chord, { app: app.pid });
-        await touch("press", buttons[0].ref);
+        if (!isThere) await touch("press", buttons[0].ref);
         const first = await wait(inDialog);
         if (!first)
           throw fault("failed", "No window for choosing a file came up.");
@@ -306,7 +310,7 @@ function createOnPeople({ computer, handles, facts, write, memos }) {
     {
       name: "attach_file",
       description:
-        "Attach a file that find_files found to the message or page in front.",
+        "Attach a file that find_files found to the message or page in front. If several buttons could take it, press the right one first: this also works in the window for choosing a file that opens then.",
       input: { file: text },
       required: ["file"],
       risk: 2,

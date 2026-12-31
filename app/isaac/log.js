@@ -22,10 +22,20 @@ function traceOf(error) {
 }
 
 // What one line says about a call: from its arguments, and from its answer.
+const fixed = new Set([
+  "This is not a text box.",
+  "The box holds another text now. Look at it.",
+  "I typed it, but I can’t read the box.",
+]);
 const about = {
   "eyes.capture": [
     () => ({}),
-    (v) => ({ held: v.held, n: v.controls?.length }),
+    (v) => ({
+      held: v.held,
+      // Isaac's own fixed sentences. Others can name an app.
+      ...(v.held === "unchecked" && { why: v.message }),
+      n: v.controls?.length,
+    }),
   ],
   "brains.think": [
     (role, input, how) => ({
@@ -41,7 +51,14 @@ const about = {
   ],
   "gate.perform": [
     (p) => ({ task: p?.taskId, action: p?.step?.action }),
-    (r) => ({ status: r.status, why: r.data?.why ?? r.code }),
+    (r) => ({
+      status: r.status,
+      // Isaac's own fixed words, and never a name from the screen.
+      why:
+        r.data?.why ??
+        r.data?.result ??
+        (fixed.has(r.message) ? r.message : r.code),
+    }),
   ],
   "tasks.offer": [
     (f) => ({

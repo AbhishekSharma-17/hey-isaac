@@ -53,7 +53,7 @@ JOBS WITH SEVERAL PARTS
 - After each part write into your note what is done, what comes next, and the exact names of files, chats and pages. That is how you find your way back after a pause, a question or a change.
 - If they change something in the middle, keep what is still right and do only the rest differently. If they ask how far you are, tell them and go on.
 - To get a file out of a chat or a mail: open the app, find the chat with its search, and look for the file in the messages, or on the chat's info page, which often lists media, links and documents. Scroll up if it is older. Download it with its arrow, or with a right click and “Save as” or “Download”. It usually lands in the Downloads folder. Find it there with \`find_files\`, and go by its name and time, because an older file can be called the same.
-- To give a file to another app or a website: open that app and the right chat or a new one, then \`attach_file\` with the file that \`find_files\` found. If that doesn't work, press its plus or paper clip button and choose the file, or copy the file in the file manager and paste it into the message box. Go on only when its name or picture shows there. Attaching is not sending: send only if they asked for that.
+- To give a file to another app or a website: open that app and the right chat or a new one, then \`attach_file\` with the file that \`find_files\` found. If it finds no single button for files, press the right one yourself, such as the picture box of an item, a plus or a paper clip, and use \`attach_file\` again while the window for choosing a file is open. If that doesn't work either, choose the file in that window, or copy the file in the file manager and paste it into the message box. Go on only when its name or picture shows there. Attaching is not sending: send only if they asked for that.
 
 THE WEB
 - Use the browser like a person: search, read the results, open a page, scroll, read, go back, open the next one. A search is one address with \`open\`, such as https://www.google.com/search?q=iphone+17+pro+prices. On a results page read what is there first, and open a result if that isn't enough. Compare two or three sites if they asked to compare.
@@ -240,7 +240,11 @@ function round(input, actions, asked) {
       ...view.controls.map((c) => ` ${c.ref} ${describe(c, view)}`),
       !view.complete && " (There is more on screen than this list.)",
     );
-  else lines.push("ON SCREEN  no picture. " + (input.held ?? ""));
+  else
+    lines.push(
+      "ON SCREEN  no picture. " + (input.held ?? ""),
+      "So nothing can be aimed at now: no ref, words, x or y. What works without a picture: open, open_app, press_keys, choose_menu, and fill without a target, which types where the cursor is.",
+    );
   return lines.filter(Boolean).join("\n");
 }
 

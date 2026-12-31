@@ -11,6 +11,8 @@ Isaac has no numbered releases yet. This is what changed at the turn of the year
 - **Live speech models.** Two models that write along while you speak, marked “Live” in Settings, with their price. In our tests the text was there 0.6 s after the last word instead of 1.8 s.
 - **Noise is taken out**, on the Mac itself: music, a fan or typing no longer starts a sentence or keeps one open. In our tests with recordings, Isaac was as quick in a loud room as in a silent one. Other people’s voices stay in.
 - **Talk in the room is ignored**: the news, a song or a phone call that asks nothing of Isaac ends without a word or a step.
+- **An empty tab holds nothing up.** A new tab in Dia has no page yet, so Isaac takes no picture of it. It now types or opens the address at once instead of trying to click there again and again.
+- **A wait ends when the thing is there.** It used to last the seconds the model guessed, once 30 of them.
 - **Simple commands need no AI**: click a name, open any app, scroll to the end.
 - **Several things from one look**, such as closing three tabs, without a new thought for each.
 
@@ -43,6 +45,10 @@ Isaac has no numbered releases yet. This is what changed at the turn of the year
 - **An encrypted vault on the Mac**, with Touch ID or a master password. The AI never gets the password.
 - **“Save this in the vault”** on a sign-in page.
 - Tested with Chrome. Safari and Dia are still to be tested.
+- **“Allow” in your own words.** “Yes, allow it” or a name heard as two words no longer counts as a no. If the site’s name is missing, the question stays open and says what it needs.
+- **The Mac’s window for choosing a file** is visible when a browser or a web app has opened it, so uploads work there. Before, Isaac took it for a web page it couldn’t check. `attach_file` also works while that window is open.
+- **The browser’s own list of saved logins** in Chrome and Dia is visible to Isaac. Choosing one there is asked first, like a login of its own.
+- **“Sign out” works right after signing in.** Copying out of the browser stays blocked for 2 minutes.
 
 ## Settings
 

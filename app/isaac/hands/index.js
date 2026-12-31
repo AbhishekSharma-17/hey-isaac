@@ -212,6 +212,7 @@ function createGate({
         target: plan.target ?? "",
         content: plan.content ?? step.action,
         receipt: receiptOf(kind, plan),
+        ...(kind === "password" && plan.voice && { voice: true }),
         ...(offers?.length && { offers }),
         ...(always && { always }),
       },
