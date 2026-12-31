@@ -78,7 +78,7 @@ function createSentences(desk) {
     const isIdle = () => !desk.active().length;
     const says = { says: text, talk: desk.talk.recent(desk.now().current) };
     let size;
-    if (isIdle() && !desk.isCalled(final)) {
+    if (isIdle() && desk.sorts() && !desk.isCalled(final)) {
       const heard = await first(brains, says, limits.sort);
       if (!heard.isMeant) return "pass"; // MIC-5
       size = heard.size;
@@ -99,7 +99,7 @@ function createSentences(desk) {
       desk.goesOn(memo, final.startedAt)
     ) {
       memo.spokenAt = final.endedAt;
-      desk.add(current, text);
+      desk.add(current, text, true);
       return "handled";
     }
     if (isSaidTwice(text)) return "handled";
@@ -112,15 +112,17 @@ function createSentences(desk) {
       desk.correct(asks, text);
       return "handled";
     }
-    const sorted = await sort(
-      brains,
-      {
-        ...says,
-        tasks: tasks.map(book.get),
-        asked: asks ? book.memo(asks).asked : null,
-      },
-      limits.sort,
-    );
+    const sorted = desk.sorts()
+      ? await sort(
+          brains,
+          {
+            ...says,
+            tasks: tasks.map(book.get),
+            asked: asks ? book.memo(asks).asked : null,
+          },
+          limits.sort,
+        )
+      : unsorted(text);
     // Said while Isaac asks: it is the answer, unless it was for someone else.
     if (isAnswer() && !["not_for_me", "pause"].includes(sorted.kind)) {
       desk.correct(asks, text);
@@ -142,6 +144,17 @@ function createSentences(desk) {
     );
   }
 
+  /** Nobody sorts: words go to the task that is running. Beside a paused one they are new. */
+  const unsorted = (text) => ({
+    kind: comesBack.test(text)
+      ? "first"
+      : desk.active().some(desk.isRunning)
+        ? "add"
+        : "first",
+    drops: false,
+    place: "screen",
+  });
+
   const isPaused = (id) => book.get(id).state === "paused";
 
   /** size: how much work it is, if that is known by now. */
@@ -154,7 +167,14 @@ function createSentences(desk) {
     // Asked while Isaac takes its first look, so nobody waits for the answer.
     if (!phrase || phrase.wish?.goesOn)
       size ??= sizeOf(brains, says, limits.sort);
-    desk.start(create({ request: text }, { spokenAt, phrase, size }));
+    const early = desk.early.take(final.utteranceId, text);
+    const { id } = early.thought ?? {}; // its costs are those of this task
+    desk.start(
+      create(
+        { request: text, ...(id && { id }) },
+        { spokenAt, phrase, size, early },
+      ),
+    );
   }
   /**
    * “Scroll down” needs no model (SPD-2). Only while nothing else runs: beside a
@@ -340,6 +360,7 @@ function createSentences(desk) {
 
   return {
     offer,
+    phraseIn,
     quietQuestions,
   };
 }

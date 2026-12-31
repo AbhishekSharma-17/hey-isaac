@@ -23,26 +23,32 @@ const active = (tasks) =>
     .filter(isOn)
     .toSorted((a, b) => (b.lock === "screen") - (a.lock === "screen"));
 
+/** What the user said last is what the task is about now. */
+const wish = (t) => tidy(t.newest ?? t.request);
 const row = (t) => ({
   id: t.id,
-  label: tidy(t.request),
+  label: wish(t),
   from: t.from === "tool" ? (t.caller ?? "another program") : null,
 });
 
 /**
- * What the card shows of the tasks. steps: the checklist, only if there are
- * several, because one step says no more than the bar does.
+ * What the card shows of the tasks. steps: the checklist, or the list the model wrote
+ * for the user. Only if there are several, because one says no more than the bar does.
  */
 function progress(tasks) {
   const [task, ...jobs] = active(tasks);
-  const steps = task?.steps ?? [];
+  const steps = (task?.steps.length ? task.steps : task?.list) ?? [];
   return {
     id: task?.id ?? null,
-    request: task?.request ?? "",
+    request: task ? wish(task) : "",
     now: task ? row(task) : null,
     steps:
       steps.length > 1
-        ? steps.map(({ id, label, status }) => ({ id, label, status }))
+        ? steps.map(({ id, label, status }) => ({
+            ...(id && { id }), // one without can't be taken off
+            label,
+            status,
+          }))
         : [],
     done: doneOf(steps),
     jobs: jobs.map(row),

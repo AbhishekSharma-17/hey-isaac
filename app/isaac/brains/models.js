@@ -15,6 +15,7 @@ const services = {
   openai: {
     name: "OpenAI",
     format: "responses",
+    live: true, // it takes questions over an open connection too (live.js)
     base: "https://api.openai.com/v1",
     sound: "/audio/transcriptions",
   },
@@ -34,6 +35,7 @@ const services = {
   chatgpt: {
     name: "ChatGPT",
     format: "responses",
+    live: true,
     base: "https://api.openai.com/v1",
   },
 };
@@ -74,14 +76,14 @@ const choices = {
     ["openai", "gpt-6-luna"],
   ],
   fast: [
-    ["chatgpt", "gpt-6-luna"],
+    ["chatgpt", "gpt-6.1-terra"],
     ["anthropic", "claude-haiku-5-5"],
     ["openrouter", "anthropic/claude-haiku-5.5"],
     ["google", "gemini-3.5-flash-lite"],
     ["openai", "gpt-6-luna"],
   ],
   deep: [
-    ["chatgpt", "gpt-6.2-sol"],
+    ["chatgpt", "gpt-6.1-terra"],
     ["anthropic", "claude-sonnet-5-6"],
     ["openrouter", "anthropic/claude-sonnet-5.6"],
     ["google", "gemini-3.8-flash"],

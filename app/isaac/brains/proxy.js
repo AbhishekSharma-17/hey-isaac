@@ -84,7 +84,10 @@ function followSystemProxy(session) {
   proxy = systemProxy({ resolve: (url) => session.resolveProxy(url) });
   globalThis.fetch = proxy.fetch(globalThis.fetch);
 }
+/** For a connection that isn't a fetch. */
+const followFor = async (address) => proxy?.follow(address);
 module.exports = {
+  followFor,
   systemProxy,
   proxyIn,
   followSystemProxy,

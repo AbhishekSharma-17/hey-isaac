@@ -130,7 +130,7 @@ test("SHW-2 text that comes late for a closed answer brings nothing back", async
   assert.equal(s.marks().length, 0);
 });
 
-test("the card has the checklist, what waits, who asked for it and the cost, but only on request", async (t) => {
+test("the card has the checklist, what waits, who asked for it and the cost", async (t) => {
   clock(t);
   const s = setUp();
   const list = steps(["Find it", "done"], ["Send it", "doing"]);
@@ -157,8 +157,6 @@ test("the card has the checklist, what waits, who asked for it and the cost, but
     out: 1,
   });
   await pass(t, 200);
-  assert.equal(s.all("card").length, 0);
-  s.win("bar").on.steps();
   const { steps: shown, queue, cost } = s.view("card");
   assert.deepEqual(
     shown.map((x) => x.status),
@@ -243,7 +241,7 @@ test("ASK-6 a task without a checklist stands on the card in one line, and then 
     { ...next, id: "t3", request: "Go", state: "running" },
   ]);
   await pass(t);
-  assert.equal(s.view("card").now.label, "Go");
+  assert.equal(s.all("card").length, 0, "the answer was to something else");
 });
 
 test("SHW-8 the keyboard is taken only when the user asked for it", async (t) => {
@@ -353,6 +351,64 @@ test("the finished steps stay for a while, unfinished ones until they are closed
   s.win("card").on.close();
   await pass(t);
   assert.equal(s.all("card").length, 0);
+});
+
+test("SHW-2 the parts of the work stand on the card by themselves, until it is closed", async (t) => {
+  clock(t);
+  const s = setUp();
+  const list = [
+    { label: "Open WhatsApp", status: "done" },
+    { label: "Find the chat", status: "doing" },
+  ];
+  s.tasks.tell("change", [task({ list, newest: "Write to Piju" })]);
+  say(s, "working", "Opening WhatsApp");
+  await pass(t);
+  const { title, steps: shown } = s.view("card");
+  assert.equal(title, "Write to Piju");
+  assert.deepEqual(shown, list);
+  s.win("card").on.close();
+  await pass(t);
+  assert.equal(s.all("card").length, 0);
+  s.tasks.tell("change", [task({ list: list.toReversed() })]);
+  await pass(t);
+  assert.equal(s.all("card").length, 0, "it doesn't come back by itself");
+  s.tasks.tell("change", [task({ id: "t2", list })]);
+  await pass(t);
+  assert.equal(s.view("card").steps.length, 2);
+});
+
+test("SHW-2 once the user moves on, the old answer is gone, and a pinned one stays", async (t) => {
+  clock(t);
+  const s = setUp();
+  const old = task({ id: "old", state: "done" });
+  const answers = async () => {
+    await pass(t);
+    return s.all("card").map((c) => c.views.at(-1).text);
+  };
+  tell(s, "a", words(200));
+  s.tasks.tell("change", [old]);
+  assert.deepEqual(await answers(), [words(200)]);
+  s.tasks.tell("change", [old, task({ id: "tool", from: "tool" })]);
+  assert.deepEqual(await answers(), [words(200)], "a program is no reason");
+  s.tasks.tell("change", [old, task({ id: "new" })]);
+  assert.deepEqual(await answers(), []);
+  tell(s, "b", words(210));
+  await pass(t);
+  s.win("card").on.pin();
+  s.tasks.tell("change", [old, task({ id: "new", newest: "In red" })]);
+  assert.deepEqual(await answers(), [words(210)]);
+});
+
+test("ASK-1 Isaac's question goes away with its answer", async (t) => {
+  clock(t);
+  const s = setUp();
+  s.tasks.tell("change", [task({ state: "waiting", reason: "answer" })]);
+  tell(s, "q", "Which profile?");
+  await pass(t);
+  assert.equal(s.view("bar").answers.length, 1);
+  s.tasks.tell("change", [task({ newest: "Babita" })]);
+  await pass(t);
+  assert.equal(s.view("bar").answers.length, 0);
 });
 
 test("a change made while it paints is painted too", async (t) => {

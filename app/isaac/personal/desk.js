@@ -19,6 +19,8 @@ const { quoted } = require("../outside/agents");
 const onPages = [
   "models",
   "whenPlanIsUp",
+  "decisions",
+  "hurry",
   "monthlyLimit",
   "macShortcuts",
   "size",
@@ -484,6 +486,7 @@ function createDesk({
         connections: await brains.connections(),
         models: personal.get("models"),
         whenPlanIsUp: personal.get("whenPlanIsUp"),
+        decisions: personal.get("decisions"),
         playbooks: personal.playbooks(),
         hasClaudeCode: await usesClaudeCode(),
       });

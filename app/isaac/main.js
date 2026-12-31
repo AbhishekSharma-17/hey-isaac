@@ -136,6 +136,7 @@ const macMenu = (settings) => [
 function connect({
   computer,
   request,
+  openSocket,
   openMicrophone,
   whisper = speech(request),
 }) {
@@ -168,6 +169,7 @@ function connect({
     "brains",
     createBrains({
       request,
+      openSocket,
       storage: safeStorage,
       openPage,
       folder: join(data, "brains"),
@@ -521,12 +523,17 @@ function start(given = {}) {
   const ready = app.whenReady().then(async () => {
     if (given.request) return connect(given);
     require("./brains/certificates").trustSystem();
-    require("./brains/proxy").followSystemProxy(session.defaultSession);
+    const { followSystemProxy, followFor } = require("./brains/proxy");
+    followSystemProxy(session.defaultSession);
     return connect({
       computer: await require("./platform").computer({
         loginsFolder: join(app.getPath("userData"), "logins"),
       }),
       request: (...args) => fetch(...args),
+      openSocket: async (url, options) => {
+        await followFor(url);
+        return new WebSocket(url, options);
+      },
       ...given,
     });
   });

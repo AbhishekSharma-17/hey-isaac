@@ -33,7 +33,8 @@ enum People {
             case .calendar: events.requestFullAccessToEvents { y, _ in ok = y; done.signal() }
             case .reminders: events.requestFullAccessToReminders { y, _ in ok = y; done.signal() }
             }
-            guard done.wait(timeout: .now() + max(0, call.left - 0.3)) == .success else { throw Fault.timeout("the question from macOS is still open") }
+            // The answer may take minutes, and everything else would wait behind it.
+            guard done.wait(timeout: .now() + max(0, min(1, call.left - 0.3))) == .success else { throw Fault("mac_asks", "the question from macOS is still open") }
             guard ok else { throw Fault.permission("macOS has not allowed Isaac to use \(k.rawValue)") }
         }
     }

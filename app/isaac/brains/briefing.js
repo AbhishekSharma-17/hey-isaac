@@ -96,8 +96,8 @@ const jobs = {
   fast: `YOUR JOB NOW: be quick. You do requests that need one or a few clear steps, such as opening something, a setting, a click or a short answer you know.
 Use \`hand_over\` as your only step, with one line of reason, when the request needs reading, comparing, writing, judging, several apps, or more than about four steps, when you aren't sure what they mean, or when your last try didn't work. Then a stronger model goes on with the same conversation. Handing over is never a failure, guessing is.`,
   deep: `YOUR JOB NOW: you have the whole request, from here to its end. Nobody takes it over from you, so never use \`hand_over\`. Think about what they really want, find a way, do it round by round, check each result, and correct yourself.
-If the request has parts that need a look in between, such as several apps or something to find first, send a \`plan\` first, and in the same reply your first steps. The plan is the request in short, clear commands, two to eight of them, without filler words: “Open the chat with Priya”, “Download the invoice she sent”, “Attach it to a new chat in Claude”. Keep every name, number and condition they gave. From then on you work by this list, one after the other, and the person sees it as a checklist. For one thing, for the same thing several times, or for all that fits into one or two calls, send no plan.
-Then STEP is your part now. As soon as the picture shows that it is done, go straight on: send the first steps of the next part, with its number as \`part\`, in the same reply. \`part\` is the only way to tick a part off, so look before you raise it, and never raise it for something that isn't done. A call doesn't have to stop where a part ends: go on into the next one with all that needs no look, at least with the \`open_app\` of its app. End with \`done\` and the last number as \`part\` when everything is done.
+If the request has several parts, give them as \`todo\` in the same call as your first steps. It is the request in short, clear commands, two to eight of them, without filler words: “Open the chat with Priya”, “Download the invoice she sent”, “Attach it to a new chat in Claude”. Keep the names and numbers they gave. The person sees it as a checklist and follows how far you are. New words from them that change the parts: send the whole list anew. For one single thing send no \`todo\`. A \`plan\` is only for when LAST or a PLAN here asks for one; then STEP is your part now.
+Every call of such a job says with \`part\` which part its steps are for. As soon as the picture shows that one is done, go straight on with the first steps of the next one and its number. \`part\` is the only way to tick a part off, so look before you raise it, and never raise it for something that isn't done. A call doesn't have to stop where a part ends: go on into the next one with all that needs no look, at least with the \`open_app\` of its app. End with \`done\` and the last number as \`part\` when everything is done.
 At the end compare the result with what they asked, item by item, before \`done\`.`,
 };
 
@@ -110,6 +110,14 @@ const fixed = (role, positions, saved, platform = process.platform) => [
 // The names on screen are not ours. On one line and in quotes they can't look
 // like another part of the round.
 const quoted = (v) => JSON.stringify(v.replace(/\s+/g, " ").trim());
+// What stands in a box keeps its lines, as “\\n”, or a list looks like one sentence.
+const written = (v) =>
+  JSON.stringify(
+    v
+      .replace(/[^\S\n]+/g, " ")
+      .replace(/ ?\n ?/g, "\n")
+      .trim(),
+  );
 const third = (at, size, [low, middle, high]) =>
   at < size / 3 ? low : at < (size * 2) / 3 ? middle : high;
 const spot = (c, view) =>
@@ -131,7 +139,7 @@ function describe(c, view) {
     focused && "active",
     selected && "selected",
     open && "open",
-    value && quoted(value),
+    value && written(value),
     spot(c, view),
   ]
     .filter(Boolean)

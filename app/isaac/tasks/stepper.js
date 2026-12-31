@@ -16,14 +16,16 @@ const known = ["done", "running", "refused", "failed", "unsure"];
 const MOST = 12_000; // letters of one output for the model
 
 function createStepper(desk) {
-  const { book, gate, limits, controls, personal, alive } = desk;
+  const { book, eyes, gate, limits, controls, personal, alive } = desk;
 
   const longest = (memo, limit) =>
     memo.place === "screen" ? limit : limits.job;
   /** Waits until the step before is over. `memo` is that of its task. */
   async function settled(run, memo) {
-    if (!memo.inFlight) return;
     const { doing } = memo;
+    if (!memo.inFlight) return;
+    // New words come first. What only looks or waits may go on beside them.
+    if (memo.replan && !doing?.changes) return;
     const mine = book.memo(run.id);
     const hint = timer(limits.patience, () => {
       if (!alive(run)) return;
@@ -143,6 +145,8 @@ function createStepper(desk) {
       isRepeat: null, // what that said once the gate named the effect
     };
     memo.doing = doing;
+    memo.dropped = 0;
+    desk.list(id);
     desk.changed();
     const facts = quietFacts();
     const perform = {
@@ -166,6 +170,7 @@ function createStepper(desk) {
       record(doing, known.includes(result?.status) ? result : silent()),
     );
     memo.inFlight = sent;
+    const unwatch = watchMac(run);
     let result;
     try {
       result = await bounded(sent, longest(memo, limits.step));
@@ -174,8 +179,27 @@ function createStepper(desk) {
       // If it still comes, it has an old number and may not act.
       if (alive(run)) book.patch(id, { epoch: ++run.epoch });
     }
+    unwatch();
     if (!alive(run)) return { end: "dead" };
     return outcome(run, doing, result, target);
+  }
+
+  /** A step can make macOS ask something and then wait for it. The user hears of it at once. */
+  function watchMac(run) {
+    let said = null;
+    let isOver = false;
+    const each = setInterval(async () => {
+      const asks = (await quietly(() => eyes.macAsks())) ?? null;
+      if (isOver || !alive(run) || asks === said) return;
+      said = asks;
+      desk.notice(asks ?? "");
+    }, limits.watch);
+    each.unref?.();
+    return () => {
+      isOver = true;
+      clearInterval(each);
+      if (said && alive(run)) desk.notice();
+    };
   }
 
   const goalOf = (task, stepId) =>
@@ -305,6 +329,7 @@ function createStepper(desk) {
       memo.acted = true;
       memo.done = [...memo.done, label];
       if (doing.changes) memo.trail = [...memo.trail, trailOf(doing)];
+      if (doing.changes) memo.was = [...memo.was, doing.shown];
       if (risky) memo.facts = [...memo.facts, fact()];
       if (doing.halted && doing.lasting)
         desk.say(`This was already done before I stopped: ${doing.shown}`);
@@ -315,6 +340,7 @@ function createStepper(desk) {
       if (doing.halted)
         desk.say(`I can’t tell if this still happened: ${doing.shown}`);
     }
+    desk.list(id);
     // What the AI does for a correction says nothing about the fixed step before.
     if (status !== "refused" && doing.stepId) memo.touched = doing.stepId;
     if (doing.stepId && doing.lasting && happened) {

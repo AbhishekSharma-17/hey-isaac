@@ -219,6 +219,7 @@ module.exports = {
   isBox,
   isBrowser,
   isHarmless,
+  isShort,
   money,
   passive,
   pressRisks,

@@ -58,6 +58,8 @@ const sentences = {
   refused: "Isaac isn’t allowed to do that here.",
   held_back: mayShow,
   timeout: "The app didn’t answer in time. Nothing was done.",
+  mac_asks:
+    "Your Mac asks if Isaac may do that, and only the user can click the answer. Try again once they have.",
   question:
     "A question is waiting for an answer. Isaac clicks nothing until then.",
 };
@@ -83,10 +85,14 @@ function failure(error) {
     const usual = code === "refused" ? "" : known; // its own words say why
     const more = error.message === known ? "" : error.message;
     const message = [usual, more].filter(Boolean).join(" ");
-    return { status, message: message || "It didn’t work." };
+    return { status, code, message: message || "It didn’t work." };
   }
   if (!known) console.error("A step failed:", error);
-  return { status, message: known || "That didn’t work." };
+  return {
+    status,
+    code: known ? code : "unknown",
+    message: known || "That didn’t work.",
+  };
 }
 
 module.exports = {

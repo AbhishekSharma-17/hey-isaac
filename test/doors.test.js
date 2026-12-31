@@ -65,6 +65,7 @@ test("only the known files can reach the network", () => {
       "isaac/brains/callback.js", // the ChatGPT sign-in, on this computer only
       "isaac/brains/chat-completions.js",
       "isaac/brains/connections.js",
+      "isaac/brains/live.js", // only the word: main.js opens the connection
       "isaac/brains/openrouter.js",
       "isaac/brains/proxy.js",
       "isaac/commands/git.js", // only the name of git's setting remote.*.fetch

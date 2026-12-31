@@ -61,18 +61,21 @@ const parts = {
     mayAct: { now, gives: "boolean" },
   },
   eyes: {
-    capture: { gives: "View|Held" }, // capture({ where? }). The only way to see
+    capture: { gives: "View|Held" }, // capture({ where?, mayAsk? }). The only way to see
     latest: { now, gives: "View?" }, // latest(where?)
     text: {}, // text(ref?, where?) -> what a window or a text box says, for a step that needs it. Never a password box
     titles: {}, // titles("tabs" | "menu" | "icon", pid, [title]) -> { titles } that a model may read, or a Held
     permission: {}, // permission(appId) -> "yes" | "no" | "ask"
     find: { gives: "Found" }, // find(target, frameId, "act" | "show", where?)
+    macAsks: {}, // macAsks() -> what to tell the user while macOS asks something, or null
     changed: { gives: "boolean" }, // changed(frameId) -> true if the screen is no longer what that picture showed
   },
   brains: {
     // decide(questions, evidence, { signal, timeoutMs, taskId?, playbookId? })
     decide: { takes: ["DecideQuestion[]", "Evidence"], gives: "Decided" },
-    // think("fast" | "deep", input, { signal, onText, onStep, onMark })
+    ready: {}, // ready(): somebody begins to speak, so a question will come soon
+    // think("fast" | "deep", input, { signal, onText, onStep, onMark, ahead })
+    // ahead: the words may change, so at the monthly limit it fails and asks nobody
     think: { gives: "Reply", streams: { onStep: "Step", onMark: "Mark" } },
     // write({ system, text, playbookId? }, { signal }) -> the Deep model's words, for text about text
     write: {},

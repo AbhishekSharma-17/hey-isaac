@@ -35,15 +35,7 @@ function withRole(chosen, role, next) {
  * change(role, model) saves one, or null for no choice. unset: what a role without one shows.
  * uses: what such a role takes by itself.
  */
-function roleRows({
-  of = ["decide", "fast", "deep"],
-  chosen,
-  lines,
-  change,
-  unset,
-  uses = {},
-  prefix,
-}) {
+function roleRows({ of, chosen, lines, change, unset, uses = {}, prefix }) {
   const nameOf = (id) => lines.find((c) => c.id === id)?.name ?? id;
   const short = ({ model }) => model.split("/").at(-1);
   const itself = (use) =>
@@ -80,13 +72,22 @@ function roleRows({
   });
 }
 
+/** The Decision role is there only while it is switched on. */
+const rolesNow = ({ decisions }) => [
+  ...(decisions ? ["decide"] : []),
+  "fast",
+  "deep",
+];
+
 /** Who does what, in the setup and in Settings. again(): draws the page anew. */
 async function roleGroup(lines, again) {
   const { settings } = await ask("start");
+  const { decisions, hurry } = settings;
   return group(
     tr("Which AI does what"),
     tr("Automatic picks good ones from what you connected."),
     ...roleRows({
+      of: rolesNow(settings),
       chosen: settings.models ?? {},
       lines,
       async change(role, model) {
@@ -99,6 +100,26 @@ async function roleGroup(lines, again) {
       uses: await ask("uses"),
       prefix: "models",
     }),
+    toggles(
+      tr("Use a decision model"),
+      tr(
+        "A small extra AI sorts every sentence first. It can tell when you talk to someone else. Without it, Isaac takes everything it hears as meant for it.",
+      ),
+      decisions,
+      async (on) => {
+        await ask("set", "decisions", on);
+        await again();
+      },
+    ),
+    lines.some((c) => c.id === "chatgpt" && c.ready) &&
+      toggles(
+        tr("Faster answers from ChatGPT"),
+        tr(
+          "Isaac thinks in about half the time. It may use up your plan’s limit sooner.",
+        ),
+        hurry,
+        (on) => ask("set", "hurry", on),
+      ),
   );
 }
 

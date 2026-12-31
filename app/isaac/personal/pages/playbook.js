@@ -4,7 +4,8 @@ async function playbookPage(book) {
   const isNew = book.id === "new";
   const isGeneral = book.id === "general";
   const hasRecordings = !isNew && !isGeneral;
-  const [lines, runs, recordings] = await Promise.all([
+  const [{ settings }, lines, runs, recordings] = await Promise.all([
+    ask("start"),
     ask("connections"),
     isNew ? [] : ask("history", book.id),
     hasRecordings && recordingsGroup(book),
@@ -117,6 +118,7 @@ async function playbookPage(book) {
   const drawModels = () => {
     models.replaceChildren(
       ...roleRows({
+        of: rolesNow(settings),
         chosen: form.models,
         lines,
         change: async (role, model) => {

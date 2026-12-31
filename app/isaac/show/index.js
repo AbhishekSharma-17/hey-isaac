@@ -64,6 +64,7 @@ function createShow({
   let list = [];
   let ended = null; // { task, at, keeps }: the last one that finished. keeps: REC-8
   let wanted = null; // the task whose steps the user opened
+  let shut = null; // and the one whose steps they closed
   let partial = "";
   let heard = false;
   let doubt = null; // { text, choices, choose }
@@ -118,6 +119,7 @@ function createShow({
     tasks: list,
     ended,
     wanted,
+    shut,
     now: now(),
     mainKey: mainKey(),
     copied,
@@ -203,6 +205,7 @@ function createShow({
       card: () => (askId && toQuestion()) || focusAfter(null),
       steps() {
         wanted = active(list)[0]?.id ?? null;
+        shut = null;
         paint();
         cards.focus(mainKey());
       },
@@ -265,7 +268,10 @@ function createShow({
       },
       close(key) {
         const id = answerIn(key);
-        if (key === mainKey()) wanted = null;
+        if (key === mainKey()) {
+          wanted = null;
+          shut = active(list)[0]?.id ?? ended?.task.id ?? null;
+        }
         if (id) answers.close(id);
         refresh();
       },
@@ -402,7 +408,23 @@ function createShow({
   });
 
   // ---- What the others say
+  /** The user has moved on: a new request, new words, or Isaac's question is answered. */
+  const isNews = (next) =>
+    next.some((t) => {
+      if (t.from === "tool" || t.state !== "running") return false;
+      const old = list.find((o) => o.id === t.id);
+      return (
+        !old ||
+        old.newest !== t.newest ||
+        (old.state === "waiting" && old.reason === "answer")
+      );
+    });
   tasks.on("change", (next) => {
+    // What was said before has had its time. A pinned answer stays.
+    if (isNews(next)) {
+      ended = null;
+      answers.closeAll();
+    }
     const wasOn = (t) => list.some((o) => o.id === t.id && !isOver(o));
     const over = next.findLast((t) => isOver(t) && wasOn(t));
     if (over)

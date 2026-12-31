@@ -569,8 +569,13 @@ const tests = {
       'document.getElementById("models-fast")?.innerText.includes("claude-haiku-5.5 · OpenRouter")',
     );
     assert.ok(await page.run('!!document.getElementById("add-google")'));
+    assert.equal(world.personal.get("hurry"), true);
+    await page.click("Faster answers from ChatGPT");
+    await page.click("Use a decision model");
     await page.click("Decision");
     await page.sees("Model for Decision");
+    assert.equal(world.personal.get("hurry"), false);
+    assert.equal(world.personal.get("decisions"), true);
     await page.type("#service", "openrouter");
     await page.type(".find", "sonnet");
     await page.click("Claude Sonnet 5.6");
@@ -598,6 +603,8 @@ const tests = {
     await page.click("Test openrouter");
     await page.sees("Pretend: bad_key");
     // The dialog closes first. The row changes when the choice is saved.
+    assert.doesNotMatch(await page.text(), /\bDecision\b/);
+    await page.click("Use a decision model");
     const shows = (id, text) =>
       page.until(
         `document.getElementById("models-${id}").innerText.includes("${text}")`,

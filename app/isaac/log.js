@@ -17,7 +17,7 @@ function traceOf(error) {
   return {
     error: error?.code ?? error?.name ?? "unknown",
     ...(isOurs && { why: String(error.message).slice(0, 160) }),
-    at: places.map((place) => basename(place)),
+    places: places.map((place) => basename(place)),
   };
 }
 
@@ -28,7 +28,11 @@ const about = {
     (v) => ({ held: v.held, n: v.controls?.length }),
   ],
   "brains.think": [
-    (role, input) => ({ role, task: input?.taskId }),
+    (role, input, how) => ({
+      role,
+      task: input?.taskId,
+      ...(how?.ahead && { ahead: true }),
+    }),
     (r) => ({ steps: r.steps?.map((s) => s.action), plan: r.plan?.length }),
   ],
   "brains.decide": [
@@ -37,7 +41,7 @@ const about = {
   ],
   "gate.perform": [
     (p) => ({ task: p?.taskId, action: p?.step?.action }),
-    (r) => ({ status: r.status, why: r.data?.why }),
+    (r) => ({ status: r.status, why: r.data?.why ?? r.code }),
   ],
   "tasks.offer": [
     (f) => ({

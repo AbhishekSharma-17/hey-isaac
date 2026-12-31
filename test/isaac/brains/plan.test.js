@@ -71,16 +71,32 @@ test("BRN-15 offers what the account lists, starts light, and never picks a heav
     await brains.think(role, input({ taskId }));
     return calls.at(-1).body.model;
   };
-  assert.equal(await model("fast", "a"), "gpt-6-luna");
-  assert.equal(await model("deep", "b"), "gpt-6.2-sol");
-  it.models = listed.filter((m) => m.slug !== "gpt-6.2-sol");
+  assert.equal(await model("fast", "a"), "gpt-6.1-terra");
+  assert.equal(await model("deep", "b"), "gpt-6.1-terra");
+  it.models = listed.filter((m) => m.slug !== "gpt-6.1-terra");
   await brains.models("chatgpt");
-  assert.equal(await model("deep", "c"), "gpt-6.1-terra");
+  assert.equal(await model("deep", "c"), "gpt-6-luna");
   it.models = listed.filter((m) => m.slug === "gpt-6.3-astra");
   await brains.models("chatgpt");
   await assert.rejects(brains.think("deep", input({ taskId: "d" })), {
     code: "not_connected",
   });
+});
+
+test("SPD-1 the plan's faster lane is asked for while it is on, and never with a key", async () => {
+  const settings = { hurry: true };
+  const { brains, calls } = await signedIn(openai(), { settings });
+  const lane = async (taskId) => {
+    await brains.think("fast", input({ taskId }));
+    return calls.at(-1).body.service_tier;
+  };
+  assert.equal(await lane("a"), "priority");
+  settings.hurry = false;
+  assert.equal(await lane("b"), undefined);
+  settings.hurry = true;
+  settings.models = { fast: { connection: "openai", model: "gpt-6.1-terra" } };
+  await brains.connect({ id: "openai", key: "openai-key" });
+  assert.equal(await lane("c"), undefined);
 });
 
 test("BRN-15 marks the fastest, the strongest and a guess for the lightest", async () => {

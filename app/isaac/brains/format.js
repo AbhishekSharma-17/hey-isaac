@@ -98,7 +98,14 @@ const act = {
       part: {
         ...text,
         description:
-          "With a PLAN: the number of the part that these steps are for. A higher one than STEP says that you see STEP done",
+          "With a PLAN, or after a todo: the number of the part that these steps are for. A higher one than before says that you see the ones before done",
+      },
+      todo: {
+        type: "array",
+        maxItems: 8,
+        items: text,
+        description:
+          "The person sees this list while you work. For a request with more than one part: with your first steps, all its parts in order, each in two to six plain words in their language, such as “Open WhatsApp”, “Find the chat with Ana”. Later only if the parts change, then the whole list anew. Leave it out for anything smaller, and with a PLAN",
       },
       ...steps8.properties,
     },
@@ -136,7 +143,8 @@ const markOrSketch = marking([...markTools, "freehand"], {
 });
 const plan = {
   name: "plan",
-  description: "Split a longer job into up to 8 steps for the faster model.",
+  description:
+    "Only if you are asked to plan again: the job in up to 8 steps. Otherwise use todo in act.",
   schema: several(
     item(
       {
@@ -318,9 +326,16 @@ function read(
   const last = steps.at(-1);
   const part = calls.find((c) => c.name === "act")?.input.part;
   const isPart = ["string", "number"].includes(typeof part);
+  // Only for the card, so a broken list spoils no answer.
+  const parts = calls.find((c) => c.name === "act")?.input.todo;
+  const todo = (Array.isArray(parts) ? parts : [])
+    .filter((t) => typeof t === "string" && t.trim())
+    .slice(0, mostSteps)
+    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 80));
   const noted = {
     ...(note?.trim() && { note: note.trim() }),
     ...(isPart && String(part).trim() && { part: String(part).trim() }),
+    ...(todo.length > 1 && { todo }),
   };
   if (last?.action === "hand_over")
     return { handOver: "unsure", ...noted, text: last.text ?? words };

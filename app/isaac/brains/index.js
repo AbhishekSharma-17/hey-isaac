@@ -13,6 +13,9 @@ const { tryout, verdict } = require("./tryout");
 const { thinking } = require("./think");
 const { services, builtIn, isDecider, known, startWith } = require("./models");
 const { writing } = require("./write");
+const { createLive } = require("./live");
+const { headers } = require("./chat");
+const { responsesAt } = require("./responses");
 const { Failure } = require("./failure");
 
 const minute = 60_000;
@@ -22,11 +25,12 @@ const lines = (v) => [v].flat().filter(Boolean).join("\n\n");
 const monthDay = (at) => new Date(at).toDateString();
 
 /**
- * createBrains({ request, storage, openPage, folder, gate, personal, commands, now })
+ * createBrains({ request, openSocket?, storage, openPage, folder, gate, personal, commands, now })
  * request: like the browser's own, with the system's proxy. storage: Electron's safeStorage.
  * openPage(url) opens the user's normal browser. folder: where Brains keeps its files.
  *
  * Settings it reads: models { decide, fast, deep: { connection, model, thinking } },
+ * decisions: whether the decision model is on, hurry: the plan's faster lane,
  * decisionModels [model, …] that passed the test on 150 screens, monthlyLimit in dollars or null,
  * whenPlanIsUp { fast, deep } for the time after the ChatGPT plan's limit.
  *
@@ -38,6 +42,7 @@ const monthDay = (at) => new Date(at).toDateString();
  */
 function createBrains({
   request,
+  openSocket,
   storage,
   openPage,
   folder,
@@ -49,6 +54,7 @@ function createBrains({
 }) {
   const store = files(folder);
   const safe = lock(storage);
+  const open = openSocket && createLive({ request, open: openSocket });
   const listeners = [];
   const tell = (event, ...args) => {
     for (const [wanted, listener] of [...listeners])
@@ -93,11 +99,26 @@ function createBrains({
   // Which of OpenRouter's models answer questions with fixed answers, from its list.
   let deciders = store.read("deciders") ?? [];
   const line = async (id) => {
+    const live = open && services[id]?.live && { request: open.ask };
     if (id === "chatgpt")
-      return { id, ...services.chatgpt, key: await plan.access() };
-    const own = ring.line(id);
+      return {
+        id,
+        ...services.chatgpt,
+        ...live,
+        key: await plan.access(),
+        hurry: personal.get("hurry"),
+      };
+    const own = { ...ring.line(id), ...live };
     return id === "openrouter" ? { ...own, deciders } : own;
   };
+  /** Opens a connection ahead, where the service offers that. */
+  async function ready() {
+    const use = open && chosenNow("deep");
+    if (!use || !services[use.connection]?.live || !canThink(use.connection))
+      return;
+    const { base, key } = await line(use.connection);
+    open.ready(responsesAt(base), headers(key));
+  }
 
   /** What someone chose for a role: in the playbook, in Settings, or by the keys they have. */
   function chosen(role, playbookId) {
@@ -155,9 +176,9 @@ function createBrains({
 
   const sameUse = (a, b) =>
     a?.connection === b?.connection && a?.model === b?.model;
-  /** The model for questions with fixed answers. Without one of its own, Fast answers them. */
+  /** The model for questions with fixed answers. Without one that is on, Fast answers them. */
   const deciding = (playbookId) => {
-    const use = chosen("decide", playbookId);
+    const use = personal.get("decisions") && chosen("decide", playbookId);
     return use && canThink(use.connection) ? "decide" : "fast";
   };
 
@@ -208,6 +229,7 @@ function createBrains({
     const use = chosen("decide", playbookId);
     return Boolean(
       use &&
+      personal.get("decisions") &&
       now() >= restsUntil &&
       canThink(use.connection) &&
       personal.get("decisionModels")?.includes(use.model) &&
@@ -221,7 +243,7 @@ function createBrains({
   const allowed = (taskId) =>
     yes.tasks.has(taskId) || yes.day === monthDay(now());
   /** Pauses the task with a question when the monthly limit is reached (CST-3). */
-  async function withinLimit({ taskId, playbookId }) {
+  async function withinLimit({ taskId, playbookId }, ahead) {
     const costly = [
       "fast",
       "deep",
@@ -231,6 +253,7 @@ function createBrains({
       return use && use.connection !== "chatgpt";
     });
     if (!costly || !money.reached() || allowed(taskId)) return;
+    if (ahead) throw new Failure("over_limit");
     const { answer, lasts } = await askOverLimit({
       taskId,
       content: "Your monthly limit for AI is reached. Go on with this task?",
@@ -336,6 +359,7 @@ function createBrains({
   }
 
   return {
+    ready,
     sound,
     speechModels: async (id) => speechModels(id),
     async listSpeech(id) {
@@ -348,8 +372,19 @@ function createBrains({
     },
     decide: (questions, evidence, options) => ask(questions, evidence, options),
     async think(role, input, options) {
-      await withinLimit(input);
-      return answer(role, input, options);
+      await withinLimit(input, options?.ahead);
+      // One model for both never hands over to itself. It gets the whole job at once.
+      const [fast, deep] = ["fast", "deep"].map((r) =>
+        chosenNow(r, input.playbookId),
+      );
+      const level = (use) => use?.thinking ?? "quick";
+      const later = personal.get("whenPlanIsUp");
+      const isOne =
+        sameUse(fast, deep) &&
+        level(fast) === level(deep) &&
+        sameUse(later?.fast, later?.deep);
+      const only = isOne && !decider(input.playbookId) ? "deep" : role;
+      return answer(only, input, options);
     },
     async write(question, options) {
       await withinLimit(question);

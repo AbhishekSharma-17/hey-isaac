@@ -170,6 +170,7 @@ function createLine(desk) {
     leaveSeats(id);
     const { said } = book.memo(id);
     book.patch(id, { state: end, ...(said && { answer: said }) });
+    desk.list(id);
     if (book.get(id).from !== "tool") {
       if (said) desk.talk.answered(id, said);
       desk.talk.event(

@@ -44,7 +44,8 @@ test("the log has times, actions and codes, and nothing that was said, seen or t
   assert.deepEqual([think.what, think.steps], ["brains.think", ["type"]]);
   assert.deepEqual([decide.error, decide.asks], ["slow", ["kind"]]);
   assert.deepEqual([perform.action, perform.status], ["type", "done"]);
-  assert.match(trouble.at[0], /^log\.test\.js:\d+$/);
+  assert.ok(!Number.isNaN(Date.parse(trouble.at)), "the time stays");
+  assert.match(trouble.places[0], /^log\.test\.js:\d+$/);
   assert.ok(!(await readFile(file, "utf8")).includes(secret));
   assert.equal((await stat(file)).mode & 0o077, 0);
 });

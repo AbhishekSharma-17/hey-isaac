@@ -116,6 +116,8 @@ test("an unknown setting or a wrong value is refused", async (t) => {
     outside: ["yes", 1],
     monthlyLimit: [0, -1, "5", NaN, Infinity, 1e9, undefined],
     decisionModels: ["a", [1], ["a", "a"]],
+    decisions: ["on", 1],
+    hurry: [null, "yes"],
     picturesOfApps: [{ "com.example.app": "maybe" }, [], null],
     shortcuts: [
       ["a"],

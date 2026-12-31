@@ -37,6 +37,21 @@ test("SAF-10 every company that can get something is named", () => {
   });
 });
 
+test("SAF-10 BRN-16 a decision model that is off gets nothing", () => {
+  const model = (connection) => ({ connection, model: "m" });
+  const connections = on("anthropic", "google");
+  const [fast, deep] = [model("anthropic"), model("anthropic")];
+  const decide = model("google");
+  for (const models of [
+    { fast, deep },
+    { decide, fast, deep },
+  ]) {
+    const of = (decisions) => companies({ connections, models, decisions });
+    assert.deepEqual(of(false), { Anthropic: true, Google: false });
+    assert.deepEqual(of(true), { Anthropic: true, Google: true });
+  }
+});
+
 test("SAF-10 chosen models count wherever they are chosen", () => {
   const use = (connection, model) => ({ connection, model });
   const connections = [

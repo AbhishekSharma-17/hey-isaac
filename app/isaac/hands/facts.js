@@ -7,7 +7,9 @@ const {
   grave,
   isBox,
   isBrowser,
+  isShort,
   money,
+  passive,
   total,
 } = require("./risk");
 
@@ -402,6 +404,17 @@ const isSearch = (c) =>
 // be where no page can draw: at the very top of the window.
 const inToolbar = (c, { app, window }) =>
   app.isBrowser && !!c && middle(c).y <= (window.y ?? 0) + 75;
+/**
+ * A tab, a bookmark or another title in the browser's own part of its window. A press
+ * only opens that page, also if it is called “Buy iPhone 17”. No page can draw there.
+ */
+function isTitle(c, { app, window, raw }) {
+  const pages = (raw.webAreas ?? []).filter((a) => a.w > 0 && a.h > 0);
+  if (!app.isBrowser || !c || !pages.length || window.modal) return false;
+  if (pages.some((page) => holds(page, middle(c)))) return false;
+  const opens = ["button", "link"].includes(c.role) && !isShort(c.name);
+  return passive.includes(c.role) || opens;
+}
 function isAddressBar(c, facts) {
   return (
     inToolbar(c, facts) &&
@@ -468,6 +481,7 @@ module.exports = {
   inToolbar,
   isAddressBar,
   isSearch,
+  isTitle,
   messageBoxes,
   middle,
   receiptFrom,

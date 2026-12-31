@@ -5,7 +5,9 @@ const { LocalCommands } = require("../brains/rules");
 const { signIn } = require("../sign-in");
 const { control } = require("./control");
 const { createAnswers } = require("./answers");
+const { createEarly } = require("./early");
 const { createBook } = require("./book");
+const { listOf } = require("./shown");
 const { createLock } = require("./lock");
 const { createNotes } = require("./crash-note");
 const { createStopControls } = require("./stop-controls");
@@ -46,10 +48,13 @@ const LIMITS = {
   again: 250, // between two looks for it
   blind: 6, // looks in a row without a picture
   macAsks: 180_000, // so long it waits for an answer to a question of macOS
+  watch: 1500, // between two looks for a question of macOS while a step runs
   retry: 1500, // before a look or a question to a model is tried once more
   rounds: 60, // looks per step of a plan
   tries: 5, // in a row that changed nothing
 };
+
+const DROPS = 3; // thoughts in a row that new words may end
 
 /**
  * createTasks({ brains, gate, eyes, computer, show, store, ear?, personal?, commands?, browser? }).
@@ -93,7 +98,16 @@ function createTasks(parts) {
     handsOn,
     released: () => released,
   };
+  /** Without a decision model nobody sorts the words: the one that works reads them. */
+  desk.sorts = () => parts.personal?.get("decisions") ?? true;
   const { active, book, limits, lock } = desk;
+  /** The card's list of a task, as it is now. */
+  desk.list = (id) => {
+    const task = book.get(id);
+    const list = listOf(book.memo(id), task.state);
+    if (JSON.stringify(list) !== JSON.stringify(task.list ?? []))
+      book.patch(id, { list });
+  };
   const unfinished = () => book.list().filter((t) => !book.isOver(t.id));
   desk.notes = createNotes(store, () =>
     unfinished().map((t) => noteOf(t, book.memo(t.id), book.words(t.id))),
@@ -109,6 +123,7 @@ function createTasks(parts) {
   Object.assign(desk, createLine(desk));
   Object.assign(desk, createReply(desk));
   const listening = createListening(desk);
+  desk.early = createEarly(desk, (words) => worker.first(words));
   Object.assign(desk, listening, createSentences({ ...desk, ...listening }));
   const worker = createWorker(desk);
   const edit = createEdit(desk, worker.end);
@@ -151,6 +166,7 @@ function createTasks(parts) {
     const free = memo.run?.free;
     memo.run = null;
     if (!free) return;
+    if (!memo.doing?.changes) return free();
     const over = () =>
       bounded(memo.inFlight ?? Promise.resolve(), limits.settle);
     quietly(over).then(free);
@@ -347,7 +363,9 @@ function createTasks(parts) {
 
   /** For the conversation: the person's words, and not what Isaac wrote for them. */
   function heard(id, text) {
-    if (!book.memo(id).ours.includes(text)) desk.talk.person(id, text);
+    if (book.memo(id).ours.includes(text)) return;
+    desk.talk.person(id, text);
+    book.patch(id, { newest: text });
   }
   /** The newest words win: a new look and a new plan. Finished steps stay. */
   function correct(id, text) {
@@ -387,10 +405,20 @@ function createTasks(parts) {
       ...(playbookId && { playbookId }),
     });
   }
-  /** One thing more. What is under way goes on, unless it can't be taken back. */
-  function add(id, text) {
+  /**
+   * One thing more. A step that changes something goes on, unless it can't be taken
+   * back. A thought that doesn't know these words, and a step that only looks or
+   * waits, end at once. Not for ever: in a loud room some thought must come to its end.
+   * goesOn: they are still saying the request, and its beginning can be done already.
+   */
+  function add(id, text, goesOn = false) {
     const memo = book.memo(id);
     if (memo.doing?.risky) return correct(id, text);
+    const isOld = !!memo.run && !memo.doing?.changes;
+    if (isOld && !goesOn && memo.dropped < DROPS) {
+      memo.dropped++;
+      return correct(id, text);
+    }
     heard(id, text);
     memo.permit = null;
     memo.replan = true;

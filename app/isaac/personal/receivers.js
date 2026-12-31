@@ -41,6 +41,7 @@ function receivers({
   connections,
   models = {},
   whenPlanIsUp = {},
+  decisions = true, // off: whoever is chosen for that role gets nothing
   playbooks,
   hasClaudeCode = false,
 }) {
@@ -49,8 +50,12 @@ function receivers({
     models,
     whenPlanIsUp,
     ...playbooks.map((p) => p.models ?? {}),
-  ].flatMap((choice) => Object.values(choice));
-  const isOpen = roles.some((role) => !models[role]);
+  ].flatMap(({ decide, ...choice }) =>
+    Object.values(decide && decisions ? { decide, ...choice } : choice),
+  );
+  const isOpen = roles.some(
+    (role) => !models[role] && (role !== "decide" || decisions),
+  );
 
   const found = new Map();
   const add = (

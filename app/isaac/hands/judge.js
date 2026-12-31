@@ -11,7 +11,13 @@ const {
   spacedAddress,
   webAddress,
 } = require("./address");
-const { inToolbar, isAddressBar, isSearch, messageBoxes } = require("./facts");
+const {
+  inToolbar,
+  isAddressBar,
+  isSearch,
+  isTitle,
+  messageBoxes,
+} = require("./facts");
 const { fault } = require("./faults");
 const { createKeyJudge, lineBreak } = require("./judge-keys");
 const { createOutgoing } = require("./outgoing");
@@ -194,6 +200,7 @@ function createJudge({ textOf, letOut, computer, isWatching = () => false }) {
             receipt: file?.path ? [{ label: "File", value: file.path }] : [],
           };
 
+    if (isTitle(control, facts)) return none;
     // The model may know that it sends something, such as a button with an arrow.
     const known = pressRisks(facts);
     const kinds = [...known, ...(step.effect === "send" ? ["send"] : [])];

@@ -299,6 +299,9 @@ const messages = {
     needs: list(words), // tasks whose results this one uses
     results: list(named), // "person 1, Priya". Details stay with the part that found it
     answer: maybe(text), // what it said at its end
+    newest: maybe(words), // what the user said last about it
+    // Without a checklist: the parts of the work in the model's words, or what was done
+    list: maybe(list(shape({ label: words, status: checkState }))),
     from: one("you", "tool"),
     caller: maybe(words),
     steps: list(
@@ -391,7 +394,8 @@ const messages = {
       plan: maybe(list(planStep)),
       text: maybe(text),
       note: maybe(text), // for the model's own memory, never shown
-      part: maybe(words), // the part of its plan that the steps are for. The ones before are done
+      todo: maybe(list(words, 8)), // the parts of the work, for the card. Only when they are new
+      part: maybe(words), // the part of its plan or of that list that the steps are for. The ones before are done
       marks: maybe(list(mark, 6)),
       handOver: maybe(one("unsure", "failed", "bigger", "smaller")),
       usage,
@@ -503,6 +507,7 @@ const messages = {
       ),
       from: maybe(one("screen", "output")), // where the words in `data` come from
       message: text,
+      code: maybe(words), // why it wasn't done, for the log
       ms: number,
       undoId: maybe(words),
     }),

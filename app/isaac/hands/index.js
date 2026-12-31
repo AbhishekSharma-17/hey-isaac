@@ -254,7 +254,7 @@ function createGate({
     return [JSON.stringify(look), JSON.stringify(same)];
   }
 
-  const refused = (message) => ({ status: "refused", message });
+  const refused = (message, code) => ({ status: "refused", message, code });
 
   /**
    * Isaac's own cursor also goes where keys, menus and opened apps act: to the box with
@@ -337,6 +337,7 @@ function createGate({
       if (before?.status === "unsure" && before.epoch === epoch)
         return refused(
           "This may already have happened, so I don’t do it again.",
+          "twice",
         );
       const { kind, app } = asked?.question ?? {};
       const maybe =
@@ -357,7 +358,7 @@ function createGate({
       if (asked && !isFree && print !== approved) {
         await other(async () => {}); // a stopped task asks nothing
         if (memos.declined(taskId, epoch, print))
-          return refused("You said no.");
+          return refused("You said no.", "said_no");
         const answer = await asks.ask(asked.question, asked.more);
         if (answer.answer !== "yes") {
           if (answer.by !== "nobody") memos.decline(taskId, epoch, print);
@@ -365,6 +366,7 @@ function createGate({
             answer.by === "nobody"
               ? "Nobody answered, so I didn’t do it."
               : "You said no.",
+            `${answer.by === "nobody" ? "no_answer" : "said_no"}: ${kind}`,
           );
         }
         approved = print;
@@ -403,7 +405,7 @@ function createGate({
         await asks.settled();
       }
     }
-    return refused("The screen keeps changing, so I didn’t do it.");
+    return refused("The screen keeps changing, so I didn’t do it.", "changing");
   }
 
   // The click on the question may have left another app in front.

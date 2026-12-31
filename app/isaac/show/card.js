@@ -83,7 +83,7 @@ function steps({ steps, task }) {
         step.label,
         words && h(isOff ? "small" : "span.sr", null, ` ${words}`),
       ),
-      task && isOpen && cross(step.label, { task, step: step.id }),
+      task && isOpen && step.id && cross(step.label, { task, step: step.id }),
     );
   });
 }

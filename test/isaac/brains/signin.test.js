@@ -417,5 +417,5 @@ test("BRN-13 a model list that fails at the sign-in is fetched again", async () 
   await assert.rejects(brains.think("fast", input()), { code: "unreadable" });
   it.models = listed;
   await brains.think("fast", input());
-  assert.equal(calls.at(-1).body.model, "gpt-6-luna");
+  assert.equal(calls.at(-1).body.model, "gpt-6.1-terra");
 });

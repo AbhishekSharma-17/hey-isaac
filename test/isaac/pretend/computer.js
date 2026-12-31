@@ -197,7 +197,7 @@ function computer(start = {}) {
       return {
         web: now.web === undefined ? (now.page ? "read" : null) : now.web,
         webAreas: [...(now.page ? [now.page.url] : []), ...now.frames].map(
-          (url) => ({ url, empty: false, ...box(now.window) }),
+          (url) => ({ url, empty: false, ...box(now.pageAt ?? now.window) }),
         ),
         passwordActive: now.passwordActive,
         app: now.app,

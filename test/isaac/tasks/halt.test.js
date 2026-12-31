@@ -378,7 +378,7 @@ test("CTL-8 “carry on” starts a new task that knows what was done", async ()
   w.type("Go");
   await until(() => inputs.length === 2);
   await w.tasks.stop();
-  await later(1);
+  await later(3); // in the same millisecond it would count as said before the stop
   await w.speak("carry on");
   await w.speak("carry on"); // twice in a row
   await until(() => w.state("Go") === "done");

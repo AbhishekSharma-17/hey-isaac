@@ -260,7 +260,7 @@ async function brainsWith(
 ) {
   const net = services(handler);
   const personal = pretend("personal", {
-    get: (key) => settings[key],
+    get: (key) => settings[key] ?? (key === "decisions" ? true : undefined),
     playbooks: () => more.playbooks ?? [],
     context: () => more.context ?? { stable: [], perRequest: "" },
   });

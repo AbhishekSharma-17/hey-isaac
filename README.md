@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#what-it-can-do">What it can do</a> ·
-  <a href="#the-decision-engine">Decision engine</a> ·
+  <a href="#the-live-engine">Live engine</a> ·
   <a href="#the-vault">Vault</a> ·
   <a href="#any-ai-you-like">Models</a> ·
   <a href="#you-stay-in-charge">Control</a> ·
@@ -24,9 +24,9 @@
 
 <p align="center"><sub>A shortened animation with made-up content. Real jobs take a little longer.</sub></p>
 
-<p align="center">
-  <img src="docs/pictures/numbers.png" alt="0.4 seconds for simple commands, without any AI. 3 brains: Decision, Fast and Deep, each a model you pick. 1 look for several steps. 0 bytes of usage data to anyone." width="100%">
-</p>
+|              **0.4 s**              |             **While you talk**             |                **Any model**                 |       **0 bytes**       |
+| :---------------------------------: | :----------------------------------------: | :------------------------------------------: | :---------------------: |
+| for simple commands, without any AI | it looks at the screen and starts to think | in the same live engine, swapped in Settings | of usage data to anyone |
 
 ## Just ask
 
@@ -45,13 +45,22 @@
   <img src="docs/pictures/tiles.png" alt="Nine abilities. Works your screen: clicks, types, scrolls, drags and draws with its own cursor. Hears you: speech becomes text on your own computer. Learns by watching: do a job once on the Mac, Isaac repeats it. Playbooks: jobs with their own instructions, memory, models and apps. Signs you in: from an encrypted vault with Touch ID. Own browser: searches, reads and compares. Runs your tools: git, GitHub, Docker, npm, Vercel, Supabase and more. Points things out: arrows, boxes and sketches on your screen. Works for other AIs: Claude Code and other MCP tools can hand it a task on the Mac." width="100%">
 </p>
 
-## The decision engine
+## The live engine
 
-<p align="center">
-  <img src="docs/pictures/engine.png" alt="Simple commands such as scroll down go straight to action in about 0.4 seconds without any AI. Everything else goes to the Decision model, which sorts it. The Fast model does the steps, the Deep model plans long jobs. Every step passes one safety check before Isaac acts." width="100%">
-</p>
+```mermaid
+flowchart LR
+  A([You speak]) --> B[Looks at the screen]
+  A --> C[Reads your words]
+  B & C --> D{{Your AI model}}
+  D --> E[Safety check] --> F([Acts])
+  F -- looks again --> D
+  A -. new words come first .-> D
+  A -. "scroll down, click OK" .-> E
+```
 
-Most agents send every click to one big model and wait. Isaac splits the thinking, does several steps from one look, and only calls the big model when a job needs it.
+Most agents wait until you are done, then look, then think. Isaac does it at the same time: it looks as you begin, asks the model at your first pause, and acts after your last word. If you say something else, it changes course.
+
+This is part of Isaac and not of one model, so **it works with every AI you connect**. A better model makes it smarter, a faster one makes it quicker. If you like, a small decision model can sort your sentences first. It is off at the start.
 
 ## The vault
 
@@ -63,11 +72,11 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 
 ## Any AI you like
 
-**OpenAI · Anthropic · Google · OpenRouter · your ChatGPT plan · your own server**, or any service that speaks the OpenAI API. Pick a different model for each of the three brains, or let Isaac pick. For speech: **Nemotron** or **Whisper** on your computer, or ElevenLabs, OpenAI and OpenRouter.
+**OpenAI · Anthropic · Google · OpenRouter · your ChatGPT plan · your own server**, or any service that speaks the OpenAI API. Use one model for everything or different ones for quick steps and big jobs, or let Isaac pick. For speech: **Nemotron** or **Whisper** on your computer, or ElevenLabs, OpenAI and OpenRouter.
 
 <table>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ai-dark.png"><img src="docs/pictures/ai-light.png" alt="The AI page in Settings, with connected providers and a model for each of the three roles"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ai-dark.png"><img src="docs/pictures/ai-light.png" alt="The AI page in Settings, with connected providers and a model for each role"></picture></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/recordings-dark.png"><img src="docs/pictures/recordings-light.png" alt="The Recordings page in Settings, with recordings for everywhere and for one playbook"></picture></td>
   </tr>
   <tr>
@@ -130,7 +139,7 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 <summary><b>What leaves your computer</b></summary>
 <br>
 
-Your AI provider receives your words, pictures of the screen, names of buttons and windows, the instructions and facts that fit, and what Isaac reads for the task. Password boxes that Isaac recognises are blacked out first. Settings names every company that gets something. If all your models run on your own computer, no AI company gets any of it. Searches in Isaac’s own browser go to Google. [Security and privacy](SECURITY.md) has the details.
+From your first pause on, so already before you finish a sentence: your AI provider receives your words, pictures of the screen, names of buttons and windows, the instructions and facts that fit, and what Isaac reads for the task. Password boxes that Isaac recognises are blacked out first. Settings names every company that gets something. If all your models run on your own computer, no AI company gets any of it. Searches in Isaac’s own browser go to Google. [Security and privacy](SECURITY.md) has the details.
 
 </details>
 

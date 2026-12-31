@@ -14,10 +14,14 @@ const body = ({
   picture,
   tools,
   must,
+  hurry,
 }) => ({
   model,
   store: false,
   stream: true,
+  // Half the time for an answer, measured on 31 December 2026. With a key it costs
+  // double, so only a plan asks for it. The plan's answer still says "default".
+  ...(hurry && { service_tier: "priority" }),
   ...think,
   instructions: system.join("\n\n"),
   input: [
@@ -61,6 +65,8 @@ function counts(u) {
   };
 }
 
+const responsesAt = (base) => base + "/responses";
+
 async function ask(ask) {
   const { service, base, key, onText } = ask;
   const calls = [];
@@ -69,7 +75,7 @@ async function ask(ask) {
   let end;
   for await (const e of stream({
     ...ask,
-    url: base + "/responses",
+    url: responsesAt(base),
     headers: headers(key),
     body: body(ask),
   })) {
@@ -103,4 +109,4 @@ async function ask(ask) {
   return { usage, text, calls };
 }
 
-module.exports = { ask };
+module.exports = { ask, responsesAt };

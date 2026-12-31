@@ -8,6 +8,7 @@ const list = require("./checklist");
 const { isSettled, isUnsureStep, labels } = require("./again");
 const { createStepper } = require("./stepper");
 const { createFixed } = require("./fixed");
+const { nextTodo } = require("./shown");
 const { seenAfter } = require("./trail");
 const { isJob } = require("./size");
 const { atLeast } = require("../recordings/effects");
@@ -239,6 +240,7 @@ function createWorker(desk) {
       const { was, wish } = memo.phrase;
       const { step, view } = wish ? await meant(run, wish) : memo.phrase;
       if (!alive(run)) return DEAD;
+      if (step) await early(run, null); // the screen is another one after it
       const got = step && (await stepper.act(run, [step], view, null));
       if (!alive(run)) return DEAD;
       if (got?.end) return got.end;
@@ -407,6 +409,8 @@ function createWorker(desk) {
       // sure, the slow one gets another round.
       const ending = reply.steps.at(-1);
       if (got.whole && ending.action === "done" && !memo.replan && !fixed) {
+        // Without a decision model that is one more round, for what the gate saw already.
+        if (!desk.sorts()) return { ok: true };
         const wanted = ending.expect ?? steps.at(-1).expect;
         ahead = await look(run);
         if (!alive(run)) return DEAD;
@@ -477,9 +481,13 @@ function createWorker(desk) {
     const where = place === "browser" ? { where: "browser" } : {};
     const memo = book.memo(run.id);
     // Eyes may ask first, and that question may wait behind another one.
-    const seen = await quietly(() =>
-      bounded(eyes.capture(where), limits.look, desk.questions.any),
-    );
+    const taken = place === "screen" && memo.early?.picture;
+    if (taken) memo.early = { ...memo.early, picture: null };
+    const seen =
+      (taken && (await taken.view)) ||
+      (await quietly(() =>
+        bounded(eyes.capture(where), limits.look, desk.questions.any),
+      ));
     if (!alive(run)) return null;
     // One reply for one picture, so an old picture is none.
     const isOld = seen?.frameId != null && seen.frameId === memo.frameId;
@@ -583,7 +591,7 @@ function createWorker(desk) {
       ...(task.playbookId && { playbookId: task.playbookId }),
       ...(target && { plan: memo.plan, stepId: target.id }),
       ...(last && { last }),
-      browser: browsers[namedBrowser(book.words(id)) ?? chosenBrowser()],
+      browser: browserFor(book.words(id)),
       ...(task.from !== "tool" && { talk: desk.talk.text(id) }),
       results: task.results,
       ...(memo.outputs.length && { read: memo.outputs }),
@@ -596,20 +604,24 @@ function createWorker(desk) {
     memo.deep ||=
       memo.rounds > QUICK || size === "several" || unsized.some(isJob);
     const answer = desk.answers(() => !signal.aborted, seen?.frameId, id);
-    try {
+    const role = memo.deep ? "deep" : "fast";
+    const ask = async () => {
+      const ready = await early(run, role, input);
+      ready?.marks?.forEach(answer.on.onMark);
       // It finds a better model by itself, so a failure is final.
-      const reply = await bounded(
-        brains.think(memo.deep ? "deep" : "fast", input, {
-          signal,
-          onMark: answer.on.onMark, // its words only once they are checked
-        }),
-        limits.think,
-      );
+      // Its words are shown only once they are checked.
+      const { onMark } = answer.on;
+      return ready ?? brains.think(role, input, { signal, onMark });
+    };
+    try {
+      const reply = await bounded(ask(), limits.think);
       if (!alive(run)) return null;
       memo.deep ||= reply.usage.role === "deep";
       if (reply.note && task.from !== "tool") desk.talk.note(id, reply.note);
       if (!fits(reply, run, seen)) return { usage: reply.usage, isOld: true };
       memo.lost = 0;
+      memo.todo = nextTodo(memo.todo, reply);
+      desk.list(id);
       const ending = reply.steps?.find((s) => ends.includes(s.action));
       // Words beside steps are the model's own notes and no answer (SHW-2).
       const isAside = !!reply.steps?.some((s) => !ends.includes(s.action));
@@ -628,11 +640,47 @@ function createWorker(desk) {
       answer.end();
     }
   }
+  /**
+   * The answer that was asked for while they still spoke, if it is for just this
+   * question. Without a role it only ends, with its picture.
+   */
+  async function early({ id, epoch, stop }, role, input) {
+    const memo = book.memo(id);
+    const { thought } = memo.early ?? {};
+    memo.early = null;
+    if (!thought) return null;
+    const end = () => thought.stop.abort();
+    if (epoch !== 0 || thought.role !== role) return void end();
+    const { view, failed, last, stepId, corrections } = input;
+    if (failed || last || stepId || corrections.length) return void end();
+    stop.signal.addEventListener("abort", end, { once: true });
+    const reply = await thought.reply;
+    return reply?.frameId === view?.frameId ? reply : null;
+  }
+  /** The first question about a new request, before there is a task for it. */
+  function first({ id, epoch, text, view }) {
+    const playbookId = desk.personal?.active()?.id;
+    return {
+      taskId: id,
+      epoch,
+      request: text,
+      corrections: [],
+      words: [text],
+      view,
+      ...(playbookId && { playbookId }),
+      browser: browserFor([text]),
+      talk: desk.talk.text(id),
+      results: [],
+    };
+  }
+
   const fits = (reply, { id, epoch }, view) =>
     reply.taskId === id &&
     reply.epoch === epoch &&
     (reply.frameId == null || reply.frameId === view?.frameId);
 
+  const browserFor = (words) =>
+    browsers[namedBrowser(words) ?? chosenBrowser()];
   function chosenBrowser() {
     const chosen = desk.personal?.get("browser") ?? "own";
     // Hands-free, nobody is asked which one.
@@ -662,7 +710,7 @@ function createWorker(desk) {
       .replace(/\s+/g, " "); // a name on the screen can't start a new part
   }
 
-  return { work, end, late: stepper.late };
+  return { work, end, first, late: stepper.late };
 }
 
 module.exports = { createWorker };

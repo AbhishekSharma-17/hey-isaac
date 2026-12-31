@@ -63,6 +63,7 @@ function createListening(desk) {
     heard.add(utteranceId);
     if (heard.size > 200) heard.delete(heard.values().next().value);
     speaking.delete(utteranceId);
+    desk.early.end(utteranceId);
     wake();
   }
 
@@ -91,11 +92,14 @@ function createListening(desk) {
 
   function listen() {
     ear?.on("SpeechStarted", ({ utteranceId, at }) => {
-      if (!heard.has(utteranceId)) announce(utteranceId, at);
+      if (heard.has(utteranceId)) return;
+      announce(utteranceId, at);
+      desk.early.start(utteranceId);
     });
-    ear?.on("Partial", ({ utteranceId }) => {
+    ear?.on("Partial", ({ utteranceId, text }) => {
       const s = speaking.get(utteranceId);
       if (s) speaking.set(utteranceId, { ...s, sign: Date.now() });
+      desk.early.hear(utteranceId, text);
     });
     ear?.on("NoWords", ({ utteranceId }) => done(utteranceId));
     ear?.on("MicState", (next) => {

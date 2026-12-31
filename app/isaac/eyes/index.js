@@ -198,13 +198,14 @@ function createEyes({
     keep(count, { inBrowser: seen.frameId });
     return newestPage;
   }
-  async function capture({ where = "screen" } = {}) {
+  /** mayAsk: false gives nothing at once if the user has to allow the app first. */
+  async function capture({ where = "screen", mayAsk = true } = {}) {
     if (where === "browser") return lookAtPage();
     for (;;) {
       const { view, held, ask: app } = await takeTurn();
       if (view) return view;
       // Asked outside the turn, so that nobody else has to wait for the answer.
-      if (!app || !(await ask(app))) return held;
+      if (!app || !mayAsk || !(await ask(app))) return held;
     }
   }
 
@@ -292,6 +293,7 @@ function createEyes({
       within(limitMs, sight.titles(what, pid, all)).catch(toHeld),
     permission: async (id) => permission(id),
     find,
+    macAsks: () => within(limitMs, sight.asksOfMac()),
     changed: async (frameId) => changed(frames.get(frameId)),
   };
 }

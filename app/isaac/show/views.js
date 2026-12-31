@@ -7,17 +7,18 @@ const { active, progress } = require("./facts");
 const AFTER = 30_000; // ms the finished steps of a task stay without an answer
 
 /**
- * Steps of the task that runs, or of the one that just ended. Only if the user
- * asked for them: `wanted` is the task whose steps they opened.
+ * Steps of the task that runs, or of the one that just ended. They are there by
+ * themselves. `shut` is the task whose steps the user closed, and `wanted` the one
+ * whose steps they opened, which then has a card without several steps too.
  */
-function stepsNow({ tasks, ended, wanted, now }) {
+function stepsNow({ tasks, ended, wanted, shut, now }) {
   if (active(tasks).length) {
     const seen = progress(tasks);
-    if (seen.id !== wanted) return { ...seen, steps: [] };
-    return { ...seen, isOpen: true };
+    if (seen.id === shut) return { ...seen, steps: [] };
+    return { ...seen, isOpen: seen.id === wanted };
   }
   const queue = progress(tasks).queue;
-  if (!ended || ended.task.id !== wanted) return { ...progress([]), queue };
+  if (!ended || ended.task.id === shut) return { ...progress([]), queue };
   const { steps } = progress([{ ...ended.task, state: "running" }]);
   // Something that wasn't done is worth reading, so it stays until it is closed.
   const isGood = steps.every((s) => s.status === "done");

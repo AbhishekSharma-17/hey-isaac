@@ -11,6 +11,8 @@ const kept = "plans done facts doubts read why ours size";
 const past = (memo) =>
   Object.fromEntries(kept.split(" ").map((key) => [key, memo[key]]));
 
+const newId = () => `task-${randomUUID()}`;
+
 function createBook(onChange) {
   const tasks = new Map();
   const memos = new Map();
@@ -38,9 +40,10 @@ function createBook(onChange) {
   }
 
   return {
+    newId,
     add(fields, memo) {
       const task = marked({
-        id: `task-${randomUUID()}`,
+        id: newId(),
         epoch: 0,
         corrections: [],
         state: "queued",
@@ -76,6 +79,9 @@ function createBook(onChange) {
         read: { screen: [], output: [] }, // texts Isaac has seen
         outputs: [], // { what, text }: what the last steps read, for the model
         beside: 0, // commands that go on beside it
+        early: null, // { picture?, thought? } from before the last word (early.js)
+        todo: null, // the parts of the work that the card shows (shown.js)
+        was: [], // what worked, in the person's words
         news: [], // how those ended, until the model hears of it
         said: null, // the last answer in words
         run: null, // the loop that works on it now
@@ -86,6 +92,7 @@ function createBook(onChange) {
         tried: new Map(), // steps on a screen that looked the same -> how often
         deep: false, // true once the stronger model has it. It keeps it to the end
         rounds: 0, // questions to a model
+        dropped: 0, // thoughts that new words ended, since the last step
         idle: 0, // plans in a row after which nothing was done
         acted: false, // something has happened on the computer
         trail: [], // what was done, by name (trail.js)

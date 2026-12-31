@@ -54,6 +54,9 @@ const settings = {
   // “speech” is Ear’s, for a speech service on the internet.
   models: { fits: models("decide", "fast", "deep", "speech") },
   whenPlanIsUp: { fits: models("fast", "deep") },
+  // Off: the model that works also reads every sentence itself. Read by Tasks too.
+  decisions: { fits: flag, start: false },
+  hurry: { fits: flag, start: true }, // the ChatGPT plan's faster lane
   monthlyLimit: {
     fits: (v) => v === null || (Number.isFinite(v) && v > 0 && v <= 10_000),
     start: null,
