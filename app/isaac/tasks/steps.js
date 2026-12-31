@@ -32,7 +32,7 @@ function aboutLogin(view) {
 /** The step as the user reads it. */
 function shown({ action, text, input, effect }, name) {
   const { why, ...all } = input ?? {};
-  if (why) return tidy(why); // the AI's own words for a command
+  if (why && typeof why === "string") return tidy(why); // the AI's own words for a command
   // “file 1” is only a name between Isaac and the AI.
   const given = Object.fromEntries(
     Object.entries(all).filter(([k, v]) => !RegExp(`^(${k} )?\\d+$`).test(v)),

@@ -68,11 +68,11 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 <table>
   <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/ai-dark.png"><img src="docs/pictures/ai-light.png" alt="The AI page in Settings, with connected providers and a model for each of the three roles"></picture></td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/playbooks-dark.png"><img src="docs/pictures/playbooks-light.png" alt="The Playbooks page in Settings, with recordings and playbooks"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/recordings-dark.png"><img src="docs/pictures/recordings-light.png" alt="The Recordings page in Settings, with recordings for everywhere and for one playbook"></picture></td>
   </tr>
   <tr>
     <td align="center"><sub>A provider and a model for each role</sub></td>
-    <td align="center"><sub>Record a job once, or write down how it is done</sub></td>
+    <td align="center"><sub>Show a job once, and Isaac repeats it</sub></td>
   </tr>
 </table>
 
@@ -89,6 +89,10 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 <br>
 <table>
   <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/voice-dark.png"><img src="docs/pictures/voice-light.png" alt="The Voice page, with the speech model in use now, the places and their models"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/agents-dark.png"><img src="docs/pictures/agents-light.png" alt="Claude Code connected and tested, Codex with a Connect button, and the text for any other agent"></picture></td>
+  </tr>
+  <tr>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/permissions-dark.png"><img src="docs/pictures/permissions-light.png" alt="The Permissions page, with three levels of how much Isaac asks"></picture></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/pictures/passwords-dark.png"><img src="docs/pictures/passwords-light.png" alt="The Passwords page, with Isaac’s own store and the Mac’s Keychain as the two places"></picture></td>
   </tr>
@@ -103,20 +107,20 @@ Tested with Chrome. Safari and Dia are built in and still to be tested. The Mac�
 <summary><b>All features</b></summary>
 <br>
 
-|                      |                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Calling it**       | Isaac listens as soon as it opens. Or use your own shortcuts, type, or turn on “Hey Isaac” on the Mac                        |
-| **On the screen**    | Clicks, scrolls, types, drags files between apps, draws. Several steps from one look. Its own cursor says what it does       |
-| **At the same time** | One task on the screen, and up to three that don’t need it, such as a file search                                            |
-| **Recordings**       | On the Mac. Repeated by the names of the buttons, not by their place                                                         |
-| **Playbooks**        | Instructions, memory, models and allowed apps for one job                                                                    |
-| **Memory**           | Instructions say how to work, facts say what is true. A fact is saved only when you ask                                      |
-| **Logins**           | On the Mac. Encrypted store, Touch ID or a master password, locks by itself                                                  |
-| **Commands**         | git, GitHub, Vercel, Railway, Supabase, npm, Homebrew, Docker, Claude Code, and any other installed program, with a question |
-| **Browser**          | Yours, or Isaac’s own                                                                                                        |
-| **MCP**              | On the Mac, Claude Code and other tools can hand Isaac a task. Only you can answer its questions                             |
-| **Costs**            | The cost of each task, totals per month, and a limit if you want one                                                         |
-| **Settings**         | One search finds every setting on every page                                                                                 |
+|                      |                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Calling it**       | Isaac listens as soon as it opens. Or use your own shortcuts, type, or turn on “Hey Isaac” on the Mac                                       |
+| **On the screen**    | Clicks, scrolls, types, drags files between apps, draws. Several steps from one look. Its own cursor says what it does                      |
+| **At the same time** | One task on the screen, and up to three that don’t need it, such as a file search                                                           |
+| **Recordings**       | On the Mac. For everywhere or for one playbook, repeated by the names of the buttons, not by their place                                    |
+| **Playbooks**        | Instructions, memory, models and allowed apps for one job                                                                                   |
+| **Memory**           | Instructions say how to work, facts say what is true. A fact is saved only when you ask                                                     |
+| **Logins**           | On the Mac. Encrypted store, Touch ID or a master password, locks by itself. Say “save this in the vault” on a sign-in page                 |
+| **Commands**         | git, GitHub, Vercel, Railway, Supabase, npm, Homebrew, Docker, Claude Code, and any other installed program, with a question                |
+| **Browser**          | Yours, or Isaac’s own                                                                                                                       |
+| **MCP**              | On the Mac, Claude Code, Codex and other agents can hand Isaac a task. Connect and test them in Settings. Only you can answer its questions |
+| **Costs**            | The cost of each task, totals per month, and a limit if you want one                                                                        |
+| **Settings**         | One search finds every setting on every page                                                                                                |
 
 “Hey Isaac”, logins, commands and requests from other tools are off until you turn them on.
 

@@ -94,10 +94,10 @@ function status() {
 let shownTools = "";
 let pausedAt = 0;
 function tools() {
-  const { look, mic, count } = view;
+  const { look, mic, count, others } = view;
   const isPaused = look === "paused";
   const isBusy = ["thinking", "working", "asking"].includes(look);
-  const key = JSON.stringify([isPaused, isBusy, mic, count]);
+  const key = JSON.stringify([isPaused, isBusy, mic, count, others]);
   if (key === shownTools) return;
   if (isPaused && !shownTools.startsWith("[true")) pausedAt = Date.now();
   shownTools = key;
@@ -109,22 +109,35 @@ function tools() {
   const icon = (tool, label, name, act, props) =>
     button(tool, round("tool", label, name, act, props));
   const steps = count && tr("{done} of {total}", count);
+  const list = steps
+    ? [
+        steps,
+        tr("{steps} steps done. Show them", { steps }),
+        tr("Show the steps"),
+      ]
+    : others > 0 && [
+        `+${others}`,
+        others === 1
+          ? tr("1 more task. Show the tasks")
+          : tr("{n} more tasks. Show the tasks", { n: others }),
+        tr("Show the tasks"),
+      ];
   const micWords = mic.on
     ? tr("The microphone is on. Click to turn it off")
     : MIC[mic.reason ?? "user"];
   $("tools").replaceChildren(
     ...[
-      steps &&
+      list &&
         button(
           "steps",
           h(
             "button.count",
             {
               onclick: () => app.tell("steps"),
-              "aria-label": tr("{steps} steps done. Show them", { steps }),
-              title: tr("Show the steps"),
+              "aria-label": list[1],
+              title: list[2],
             },
-            steps,
+            list[0],
           ),
         ),
       isBusy && icon("pause", tr("Pause"), "pause", () => app.tell("pause")),

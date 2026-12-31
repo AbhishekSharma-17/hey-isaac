@@ -5,9 +5,40 @@ const words = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 const over = { error: "This step is already over." };
 const isOver = (s) => !["todo", "doing"].includes(s.status);
+const isOwnPause = ({ pausedBy }) => ["trouble", "login"].includes(pausedBy);
 
-function createEdit(desk) {
+/** end({ id }): the task is over, as at the end of a run (worker.js). */
+function createEdit(desk, end) {
   const { book } = desk;
+
+  /** The person does this step or doesn’t want it. The others go on as planned. */
+  function leaveOut(id, old) {
+    const memo = book.memo(id);
+    const { state, reason, steps } = book.get(id);
+    const left = list.without(steps, old.id);
+    memo.plan = list.without(memo.plan, old.id);
+    memo.gone = [
+      ...memo.gone,
+      { id: old.id, text: `Leave this out: ${old.label}` },
+    ];
+    book.patch(id, { steps: left });
+    if (!left.length) return void desk.stop("button", id);
+    const isHere = old.status === "doing";
+    if (left.every(isOver)) {
+      if (!desk.isRunning(id)) desk.notice();
+      desk.cut(id);
+      return end({ id });
+    }
+    // What it asked or why it paused was about this step.
+    const isStuck =
+      (state === "waiting" && reason === "answer") ||
+      (state === "paused" && isOwnPause(memo));
+    if (isHere && isStuck) return desk.goOn(id);
+    // A model that is thinking now would still answer for the old list.
+    if (!desk.isRunning(id) || (!isHere && memo.doing)) return;
+    desk.cut(id);
+    desk.run(id);
+  }
 
   /**
    * edit(taskId, { add: "words" }), { remove: stepId } or
@@ -47,13 +78,7 @@ function createEdit(desk) {
       const old = step(remove);
       if (!old) return { error: "This step isn’t in the list." };
       if (isOver(old)) return over;
-      memo.plan = list.without(memo.plan, remove);
-      book.patch(id, { steps: list.without(book.get(id).steps, remove) });
-      // The label is a model's text, so it never counts as the user's words.
-      const text = `Leave this out: ${old.label}`;
-      memo.ours = [...memo.ours, text];
-      if (restart(old)) desk.correct(id, text);
-      else desk.add(id, text);
+      leaveOut(id, old);
       return { ok: true };
     }
 

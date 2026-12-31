@@ -100,7 +100,7 @@ function createRecordings({
       );
     if (isFinish) return openPage();
     note(
-      `${why} ${tr("What you did until then is in Settings, under Playbooks.")}`,
+      `${why} ${tr("What you did until then is in Settings, under Recordings.")}`,
     );
   }
 
@@ -214,7 +214,14 @@ function createRecordings({
       const saved = await personal.saveRecording(recording);
       if (saved.error) return saved;
       if (draft === mine) setDraft(null);
-      return { ok: true, id: recording.id, playbookId: home };
+      return { ok: true, id: recording.id };
+    },
+    async move(id, book) {
+      const moved = await personal.moveRecording(id, book);
+      // It may be open to be changed, and Save would put it back.
+      if (moved.ok && draft?.id === id)
+        setDraft({ ...draft, playbookId: book });
+      return moved;
     },
     remove: (id, lossId) => personal.removeRecording(id, lossId),
     list: () => personal.recordings(),
@@ -230,7 +237,12 @@ function createRecordings({
       return { ok: true, taskId: task.id };
     },
     ready: (text) =>
-      starts.fromWords(text, personal.recordings(), personal.playbooks()),
+      starts.fromWords(
+        text,
+        personal.recordings(),
+        personal.playbooks(),
+        personal.active().id,
+      ),
     keeps: (taskId) => !draft && !recorder.isOn() && !!stepsOf(taskId),
     async keep(taskId) {
       mustBeFree();

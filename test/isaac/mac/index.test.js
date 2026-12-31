@@ -55,14 +55,17 @@ test("logins: each call names the store, and only the answer comes back", async 
   assert.deepEqual(await logins.unlock("p"), { cannot: "chip_gone" });
   assert.deepEqual(await logins.matches("p"), [{ id: "a" }]);
   const fill = { pageId: "p", id: "a", press: true };
-  assert.equal(await logins.fill(fill), "next_page");
+  assert.deepEqual(await logins.fill(fill), { result: "next_page" });
+  await logins.window("add", { site: "https://a.example" });
   const picture = Buffer.from("jpeg");
   const reading = { app: null, at: 5, texts: ["x"], picture };
   assert.equal(await logins.mayLeave(reading), false);
   await logins.lock();
   assert.ok(sent.every((m) => m.args.folder === "/x/logins"));
   assert.deepEqual(sent[3].args, { ...fill, folder: "/x/logins" });
-  assert.equal(sent[4].args.picture, picture.toString("base64"));
+  const { which, site } = sent[4].args;
+  assert.deepEqual([which, site], ["add", "https://a.example"]);
+  assert.equal(sent[5].args.picture, picture.toString("base64"));
   // Without a place for the store there are no logins at all.
   assert.equal(createMac(native).supports("logins.fill"), false);
 });

@@ -54,7 +54,7 @@ function setup({
   others = {},
   ...shows
 } = {}) {
-  const mac = computer(shows);
+  const mac = Object.assign(computer(shows), others.computer);
   const asked = [];
   const now = {
     task: {

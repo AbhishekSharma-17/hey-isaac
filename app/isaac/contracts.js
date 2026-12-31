@@ -645,7 +645,10 @@ const messages = {
     result: loginResult,
     label: maybe(words),
     says: maybe(words),
+    why: maybe(words), // a code, for the log and the model
   }),
+  // says: what to tell the user if it isn't saved
+  LoginSaved: shape({ saved: flag, says: maybe(words) }),
   LoginState: shape({
     place: maybe(one("own", "keychain")), // null: not set up yet
     locked: flag,

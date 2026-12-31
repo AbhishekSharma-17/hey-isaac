@@ -341,11 +341,13 @@ test("EYE-3 behind Isaac’s own window comes the first normal one, not the menu
   assert.equal(asked(c, "read")[1][1], 100);
 });
 
-test("EYE-3 of two windows that look the same nobody knows which one was read", async () => {
+test("EYE-3 of two windows that look the same the title tells, else the upper one counts", async () => {
   const twin = { ...top(), id: 7, pid: 100 };
   const same = { ...top({ modal: false }), id: null };
-  const { eyes } = desk({ window: same, over: [twin] });
-  assert.match((await eyes.capture()).message, /covers this one/);
+  const upper = desk({ window: same, over: [{ ...twin, title: same.title }] });
+  assert.ok((await upper.eyes.capture()).picture);
+  const other = desk({ window: same, over: [{ ...twin, title: "Other" }] });
+  assert.ok((await other.eyes.capture()).message?.includes("covers this one"));
   // Its number says which one it is.
   const known = desk({ over: [{ ...twin, x: 990 }] });
   assert.ok((await known.eyes.capture()).picture);
@@ -375,7 +377,7 @@ test("EYE-3 there is no second way", () => {
     ["capture", 1],
     ["findWords", 1],
     ["readText", 1],
-    ["read", 3], // the app in front, or the one behind Isaac's own window, and the Dock
+    ["read", 4], // the app in front, or the one behind Isaac's own window, the others, and the Dock
   ]) {
     const found = [...files].flatMap((file) =>
       [

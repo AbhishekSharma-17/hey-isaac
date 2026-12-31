@@ -223,3 +223,25 @@ test("what a step may rest on is told to the gate", async () => {
     ["user", "screen"],
   );
 });
+
+test("CTL-16 after a mistake in Isaac itself the task goes on by itself, and nothing is sent twice", async () => {
+  for (const [times, end] of [
+    [2, "done"],
+    [9, "paused"],
+  ]) {
+    let left = times;
+    let sent = false;
+    const w = world({
+      think: () => {
+        if (sent && left-- > 0) throw TypeError("made up");
+        const steps = [send("Hi")];
+        return sent ? { text: "Done" } : ((sent = true), { steps });
+      },
+      asks: () => false,
+      limits: { retry: 1 },
+    });
+    w.type("Go");
+    await until(() => w.state("Go") === end);
+    assert.deepEqual(w.whats(), ["Hi"]);
+  }
+});

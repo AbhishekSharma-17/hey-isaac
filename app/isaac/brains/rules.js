@@ -4,6 +4,7 @@ const {
   withoutTrailingPunctuation,
 } = require("../ear/languages");
 const { shortcut } = require("./shortcuts");
+const { tidy } = require("../tidy");
 const { windowsApps } = require("../../windows-apps");
 const {
   appName,
@@ -144,6 +145,46 @@ function navigation(step) {
   );
 }
 
+const ends =
+  /^(?:scroll|go)(?: all the way)?(?: (?:back )?(?:up|down))? to the (?:very )?(top|bottom|end)(?: of (?:the|this|my|that) [a-z]+)?$/;
+const where =
+  /(?: (?:button|link|tab|icon|option|checkbox))?(?: (?:on|in|of) (?:the|this|that) [a-z -]*(?:pop ?-?up|dialog|window|box|message|alert|page|screen))?$/;
+// “Save this in the vault”, “for this website, save the credentials”.
+const page = "(?:this|the|that) (?:web ?)?(?:site|page)";
+const login =
+  "(?:log ?in|sign ?in|passwords?|credentials|user ?name and password)(?: details)?";
+const vault =
+  "(?:the |my |your )?(?:vault|passwords|logins|password (?:vault|manager))";
+const saves = new RegExp(
+  `^(?:(?:for|on) ${page},? )?(?:save|store|add|put|remember)` +
+    `(?: (?:this|these|that|the|my|it))?(?: ${login})?(?: (?:for|of|from) ${page})?` +
+    `(?: (?:in|into|to) ${vault})?$`,
+);
+const aboutLogins = new RegExp(`\\b(?:${login}|vault|logins)\\b`);
+/**
+ * A sentence that means one thing if the screen or the computer has exactly that name:
+ * { press: name } or { open: app } or { quit: app } or { save: true }, a login. Else a model should read it.
+ * goesOn: “Open Notes and write …” can begin before a model has read the rest.
+ */
+function named(input) {
+  const text = spoken(tidy(input));
+  if (saves.test(text) && aboutLogins.test(text)) return { save: true };
+  const begin =
+    /^(?:open|launch|start)(?: up)?(?: the| my)? ([^,.]+?)(?:[,.] | and | then ).+$/.exec(
+      text,
+    );
+  if (begin) return { open: begin[1], goesOn: true };
+  const press =
+    /^(?:click|press|tap|hit)(?: on)?(?: the| that| this)? (.+)$/.exec(text);
+  const name = press?.[1].replace(where, "").trim();
+  if (name) return { press: name };
+  const app = /^(open|launch|start|close|quit)(?: up)?(?: the| my)? (.+)$/.exec(
+    text,
+  );
+  if (!app) return null;
+  return { [/^[cq]/.test(app[1]) ? "quit" : "open"]: app[2] };
+}
+
 const PIXELS = 40; // that browsers scroll for one line of the wheel
 
 /**
@@ -153,6 +194,12 @@ const PIXELS = 40; // that browsers scroll for one line of the wheel
  */
 function forGate(step, input) {
   const more = { effect: "none" };
+  // A key would only move the cursor in a chat.
+  const [, end] = ends.exec(spoken(input)) ?? [];
+  if (end) {
+    const to = end === "top" ? "top" : "bottom";
+    return { action: "scroll", input: { to }, ...more };
+  }
   if (step?.action === "scroll") {
     const down = Math.sign(step.dy) * Math.ceil(Math.abs(step.dy) / PIXELS);
     const isOne = down && Math.abs(down) <= 100;
@@ -221,5 +268,6 @@ module.exports = {
   local,
   navigation,
   forGate,
+  named,
   LocalCommands,
 };

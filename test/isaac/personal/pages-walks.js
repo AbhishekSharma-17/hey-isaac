@@ -6,6 +6,7 @@ const sections = [
   "ai",
   "memory",
   "playbooks",
+  "recordings",
   "voice",
   "shortcuts",
   "commands",
@@ -23,8 +24,20 @@ const nameless = `[...document.querySelectorAll("button, input, select, textarea
   .filter((n) => !(n.ariaLabel || n.innerText?.trim() || n.labels?.length || n.getAttribute("aria-labelledby")))
   .map((n) => n.outerHTML.slice(0, 120))`;
 
+const titleNow = 'document.getElementById("title").innerText';
+/** The names of all choices in a list that are chosen now. */
+const picked = (page) =>
+  page.run(
+    '[...document.querySelectorAll(".md[aria-checked=true]")].map((n) => n.innerText.split("\\n")[0]).join()',
+  );
+/** The tabs with the places of the speech models. */
+const placeTab = (page, name) =>
+  page.run(
+    `[...document.querySelectorAll(".seg button")].find((n) => n.innerText.startsWith(${JSON.stringify(name)})).click()`,
+  );
+
 const tests = {
-  async "SET-1 the setup needs one key, and Light or Standard is chosen for you"(
+  async "SET-1 the setup needs one key, and saving memory is chosen on a small computer"(
     start,
   ) {
     const { page, world } = await start({ memoryGb: 8 }, "setup");
@@ -44,9 +57,7 @@ const tests = {
     assert.deepEqual(sent[1], { id: "openrouter", key: keyOf("sk-or-v1-") });
     await page.click("Continue");
     await page.sees("How Isaac hears you");
-    const chosen = () =>
-      page.run('document.querySelector(".md[aria-checked=true]").innerText');
-    assert.match(await chosen(), /^Light/);
+    assert.match(await picked(page), /Save memory/);
     // The speech models with languages, abilities and size. One can be chosen.
     const text = await page.text();
     for (const word of [
@@ -60,7 +71,11 @@ const tests = {
     const open = await page.run(
       '[...document.querySelectorAll(".md:not(:disabled)")].map((n) => n.innerText.split("\\n")[0])',
     );
-    assert.deepEqual(open, ["Light", "Standard", "Whisper base"]);
+    assert.deepEqual(open, [
+      "Whisper base",
+      "Save memory",
+      "Keep Nemotron open",
+    ]);
     await page.click("Continue");
     await page.sees("What your Mac asks");
     for (const name of ["Accessibility", "Screen recording", "Microphone"])
@@ -83,10 +98,8 @@ const tests = {
       "settings",
       "voice",
     );
-    await page.click("Light");
-    await page.until(
-      'document.querySelector(".md[aria-checked=true]").innerText.startsWith("Light")',
-    );
+    await page.click("Save memory");
+    assert.match(await picked(page), /Save memory/);
     assert.equal(world.personal.get("size"), "light");
     await page.click("AI");
     await page.click("Remove");
@@ -141,10 +154,10 @@ const tests = {
     );
     const isWatched = () => !!world.mac.now().watch;
     await page.run('document.querySelectorAll(".name")[1].click()');
-    await page.sees("Do the job once, and Isaac repeats it.");
-    await page.click("Record");
+    await page.sees("Steps that Isaac repeats exactly.");
+    await page.click("Record for this playbook");
     assert.equal(isWatched(), false, "no script starts it");
-    await page.click("Record", true);
+    await page.click("Record for this playbook", true);
     await page.sees("Isaac is recording.");
     assert.equal(isWatched(), true);
     const event = (action, target, more) =>
@@ -204,6 +217,9 @@ const tests = {
     assert.equal(saved.steps.length, 3);
     assert.equal(saved.steps[1].text, undefined);
     await page.sees("3 steps · asks for Month");
+    assert.equal(await page.run(titleNow), "Recordings");
+    const [, book] = world.personal.playbooks();
+    assert.equal(saved.playbookId, book.id);
 
     await page.click("Run Monthly invoice");
     await page.sees("“Monthly invoice” is running.");
@@ -222,14 +238,122 @@ const tests = {
     assert.deepEqual(world.personal.recordings(), []);
   },
 
+  async "REC-9 one list holds all recordings, a playbook shows its own, and each can move"(
+    start,
+  ) {
+    const { page, world } = await start(
+      { full: true, ready: ["openrouter"] },
+      "settings",
+      "recordings",
+    );
+    const { personal, tasks } = world;
+    await page.sees("Do this again exactly.");
+    await page.sees("None yet.");
+    const [, book] = personal.playbooks();
+    const step = {
+      id: "1",
+      label: "Press “Send”",
+      app: "Books",
+      window: "Invoices",
+      action: "press",
+      target: { role: "button", name: "Send" },
+    };
+    const one = {
+      id: "r-0000000a",
+      playbookId: "general",
+      name: "Send it",
+      purpose: "Sends the invoice",
+      inputs: [],
+      steps: [step],
+    };
+    await personal.saveRecording(one);
+    const other = { ...one, id: "r-0000000b", name: "Send it." };
+    await personal.saveRecording({ ...other, playbookId: book.id });
+    await page.sees("Sends the invoice");
+    const place = (id) =>
+      page.run(
+        `document.getElementById("place-${id}").selectedOptions[0].text`,
+      );
+    assert.equal(await place(one.id), "Everywhere");
+    assert.equal(await place(other.id), book.name);
+    assert.deepEqual(await page.run(nameless), []);
+    // Also in the smallest window every button is inside.
+    page.win.setContentSize(620, 480);
+    await page.until("innerWidth === 620");
+    assert.equal(
+      await page.run(
+        '[...document.querySelectorAll(".rec :is(select, button)")].every((n) => n.getBoundingClientRect().right <= innerWidth - 16 && n.offsetWidth >= 36)',
+      ),
+      true,
+    );
+    // The other pages: a number, and nothing in Memory.
+    await page.run('go("playbooks")');
+    await page.sees("1 recording");
+    assert.doesNotMatch(await page.text(), /Send it/);
+    await page.run('go("memory")');
+    await page.sees("Memory and instructions");
+    const memory = await page.run('document.getElementById("main").innerText');
+    assert.doesNotMatch(memory, /Send it|Recordings/);
+
+    // Names that sound the same can't be in one place. It stays where it was.
+    await page.run('go("recordings")');
+    await page.sees("Your recordings");
+    const move = (id, to) =>
+      page.run(
+        `{ const s = document.getElementById("place-${id}"); s.value = ${JSON.stringify(to)}; s.dispatchEvent(new Event("change")); }`,
+      );
+    await move(other.id, "general");
+    await page.sees(
+      "There is already a playbook or a recording with this name.",
+    );
+    assert.equal(await place(other.id), book.name);
+    await personal.saveRecording({
+      ...other,
+      name: "Print it",
+      playbookId: book.id,
+    });
+    await page.sees("Print it");
+    await move(other.id, "general");
+    await page.sees("Moved.");
+    assert.equal(await place(other.id), "Everywhere");
+
+    // From the page of a playbook, and what is being written there stays.
+    await page.run(`go("playbooks", { id: "${book.id}" })`);
+    await page.sees("Allowed apps");
+    await page.type("textarea", "Goal: something new");
+    await page.click("Add an existing one…");
+    await page.sees("Print it (Everywhere)");
+    await page.run(
+      `document.querySelector("dialog select").value = "${other.id}"; document.querySelector("dialog .pri").click()`,
+    );
+    await page.until(`!!document.getElementById("place-${other.id}")`);
+    assert.equal(await page.run("isUnsaved()"), true);
+    assert.equal(
+      await page.run('document.querySelector("textarea").value'),
+      "Goal: something new",
+    );
+    assert.deepEqual(
+      personal.recordings().map((r) => [r.id, r.playbookId]),
+      [
+        [one.id, "general"],
+        [other.id, book.id],
+      ],
+    );
+    assert.ok(!tasks.calls.some(([f]) => f === "start"));
+  },
+
   async "REC-8 PLT-2 on Linux there is no Record, and the page says how else to make one"(
     start,
   ) {
     const { page } = await start(
       { platform: "linux", full: true },
       "settings",
-      "playbooks",
+      "recordings",
     );
+    await page.sees("click “Save the steps” on its card");
+    assert.doesNotMatch(await page.text(), /^Record$/m);
+    await page.run('go("playbooks")');
+    await page.sees("Your playbooks");
     await page.run('document.querySelectorAll(".name")[1].click()');
     await page.sees("click “Save the steps” on its card");
     assert.doesNotMatch(await page.text(), /^Record$/m);
@@ -246,43 +370,60 @@ const tests = {
     const speech = () => world.personal.get("models")?.speech;
     const calls = (name) => world.brains.calls.filter(([f]) => f === name);
     const here = "What you say is turned into text on this computer.";
+    const inUse = () =>
+      page.run('document.querySelector("#content .group").innerText');
     await page.sees(here);
-    await page.sees("The sound never leaves this computer.");
-    await page.click("Cloud provider");
-    await page.sees("gets what you and others near you say, as sound");
-    // ElevenLabs first: it does nothing else. It needs a key.
+    assert.match(await inUse(), /Whisper base · On this Mac[^]*Active/);
+    await page.sees("the sound never leaves this computer");
+    // Looking at a service that is connected changes nothing.
+    await placeTab(page, "OpenRouter");
+    await page.sees("maker/other · free");
+    assert.equal(await picked(page), "");
+    assert.doesNotMatch(await page.text(), /Nemotron/);
+    assert.match(await inUse(), /Whisper base · On this Mac/);
+    assert.equal(speech(), undefined);
+
+    // ElevenLabs needs a key. Connecting it sends nothing either.
+    await page.click("ElevenLabs");
     await page.type("#key", "sk_" + "0123456789abcdef");
     await page.click("Connect");
-    await page.sees("$0.20 an hour");
+    await page.sees("From then on ElevenLabs gets what you and others near");
     assert.equal(calls("connect")[0][1].id, "elevenlabs");
-    await page.click("Test");
-    await page.sees("Works. It answered in 0.7 seconds.");
-    const tested = world.ear.calls.filter(([f]) => f === "testService");
-    assert.deepEqual(tested, [
-      ["testService", { connection: "elevenlabs", model: "scribe_v3" }],
-    ]);
-    world.ear.next("testService", { fails: "bad_key" });
-    await page.click("Test");
-    await page.sees("Pretend: bad_key");
-    // Connected and tried, and still nothing is sent.
-    await page.click("Cancel");
-    await page.until('!document.querySelector("dialog")');
+    await page.sees("Scribe v2");
     assert.equal(speech(), undefined);
     await page.sees(here);
     await page.run('go("privacy")');
     await page.sees("Your voice is turned into text on this computer");
 
+    // Choosing one of its models does.
     await page.run('go("voice")');
-    await page.click("Cloud provider");
+    await placeTab(page, "ElevenLabs");
     await page.click("Scribe v2");
-    await page.click("Use this model");
     await page.sees("What you say goes to ElevenLabs as sound.");
     assert.deepEqual(speech(), {
       connection: "elevenlabs",
       model: "scribe_v2",
     });
-    await page.sees("Scribe v2 · $0.20 an hour");
-    assert.doesNotMatch(await page.text(), /never leaves this computer/);
+    assert.match(
+      await inUse(),
+      /Scribe v2 · ElevenLabs[^]*\$0.20 an hour[^]*Active[^]*Whisper base on this computer still listens for “Stop” and “Pause”/,
+    );
+    await page.until('document.querySelectorAll(".md").length > 3');
+    assert.equal(await picked(page), "Scribe v2");
+    await page.click("Test");
+    await page.sees("Works. It answered in 0.7 seconds.");
+    assert.deepEqual(
+      world.ear.calls.filter(([f]) => f === "testService"),
+      [["testService", { connection: "elevenlabs", model: "scribe_v2" }]],
+    );
+    world.ear.next("testService", { fails: "bad_key" });
+    await page.click("Test");
+    await page.sees("Pretend: bad_key");
+    // The model on this computer has a job left, but isn't the chosen one.
+    await placeTab(page, "On this Mac");
+    await page.sees("Whisper base");
+    assert.equal(await picked(page), "Keep Nemotron open");
+    assert.equal(speech().model, "scribe_v2");
     await page.run('go("privacy")');
     await page.sees("gets only your voice, as sound");
     assert.doesNotMatch(await page.text(), /voice is turned into text on this/);
@@ -302,46 +443,44 @@ const tests = {
 
     // OpenRouter's own list of speech models, with a search.
     await page.run('go("voice")');
-    await page.click("Change…");
-    await page.type("#speech-service", "openrouter");
+    await placeTab(page, "OpenRouter");
     await page.sees("maker/other · free");
-    await page.type("dialog .find", "hears");
+    await page.type("main .find", "hears");
     await page.until(
-      '!document.querySelector("dialog").innerText.includes("Maker: Other")',
+      '!document.querySelector("main").innerText.includes("Maker: Other")',
     );
     await page.click("Maker: Hears");
-    await page.click("Use this model");
-    await page.sees("maker/hears · price unknown");
+    await page.sees("What you say goes to OpenRouter as sound.");
+    await page.sees("price unknown");
     assert.deepEqual(speech(), {
       connection: "openrouter",
       model: "maker/hears",
     });
 
     // Any OpenAI-compatible service, with what it offers or a typed name.
-    await page.click("Change…");
-    await page.type("#speech-service", "server");
+    await page.click("OpenAI-compatible");
     await page.type("#server-name", "My Whisper");
     await page.type("#server-address", "http://127.0.0.1:8001/v1");
     await page.click("Connect");
     await page.sees("whisper-large-v3");
-    await page.type("dialog .find", "my-own");
-    await page.click("my-own");
     assert.deepEqual(calls("connect").at(-1)[1], {
       name: "My Whisper",
       address: "http://127.0.0.1:8001/v1",
     });
-    await page.click("Test");
-    await page.sees("Works. It answered in 0.7 seconds.");
-    await page.click("Use this model");
+    assert.equal(speech().connection, "openrouter");
+    await page.type("main .find", "my-own");
+    await page.click("my-own");
     await page.sees("What you say goes to My Whisper as sound.");
     assert.deepEqual(speech(), {
       connection: "server-1",
       model: "my-own",
     });
 
-    await page.click("Local model");
+    await placeTab(page, "On this Mac");
+    await page.click("Whisper base");
     await page.sees(here);
     assert.equal(speech(), undefined);
+    assert.match(await inUse(), /Whisper base · On this Mac/);
   },
 
   async "BRN-3 BRN-12 an OpenAI-compatible service gets a name, a base URL, a key and a model, and all of it can be changed"(
@@ -611,7 +750,8 @@ const tests = {
       ["cursor colour", null],
       ["money", "Costs"],
       ["record", "Recordings"],
-      ["Record", "Record"],
+      ["macro", "Recordings"],
+      ["Record", "Record a job"],
     ]) {
       const found = await look(words);
       assert.ok(
@@ -951,17 +1091,13 @@ const tests = {
       "settings",
       "voice",
     );
-    const chosen = () =>
-      page.run(
-        '[...document.querySelectorAll(".md[aria-checked=true]")].map((n) => n.innerText.split("\\n")[0]).join()',
-      );
     await page.click("Load Nemotron 3.5 ASR 0.6B (751 MB)");
     await page.sees("43% loaded");
     await page.sees("Stop loading Nemotron");
-    assert.match(await chosen(), /Whisper base/);
+    assert.match(await picked(page), /Whisper base/);
     resolve();
     await page.sees("Delete Nemotron");
-    assert.match(await chosen(), /Nemotron/);
+    assert.match(await picked(page), /Nemotron/);
     assert.equal(world.personal.get("speechModel"), "nemotron-3.5-asr-0.6b");
     await page.click("Delete Whisper base");
     await page.sees("Load Whisper base");
@@ -970,7 +1106,7 @@ const tests = {
     await page.click("Load Whisper base (60 MB)");
     await page.click("Delete Nemotron 3.5 ASR 0.6B");
     await page.sees("Load Nemotron");
-    assert.match(await chosen(), /Whisper base/);
+    assert.match(await picked(page), /Whisper base/);
   },
 
   async "Commands, Voice and Look save what is chosen"(start) {
@@ -1009,57 +1145,108 @@ const tests = {
     await page.click("Type");
     assert.equal(personal.get("whenOpened"), "type"); // CAL-6
     await page.type("textarea", "Loom\n\nLoom\nZoom ");
-    await page.click("Test on this computer");
+    await page.click("Test");
     await page.sees("Runs well on this computer: 0.6 seconds");
     assert.deepEqual(personal.get("micSharedWith"), ["Loom", "Zoom"]);
   },
 
-  async "OUT-8 OUT-2 other programs may ask only after the switch, and Claude Code is added after its command was shown"(
+  async "OUT-8 OUT-2 other programs may ask only after the switch, and an agent is connected after its command was shown"(
     start,
   ) {
     const { page, world } = await start({}, "settings", "commands");
-    const { claude, personal } = world;
+    const { agents, personal } = world;
     const isOn = `document.getElementById("use-outside").ariaChecked`;
     assert.equal(await page.run(isOn), "false");
-    assert.doesNotMatch(await page.text(), /hey-isaac/);
+    assert.doesNotMatch(await page.text(), /hey-isaac|Codex\n/);
     await page.click("Let other programs ask Isaac");
     await page.sees("hey-isaac");
     assert.equal(personal.get("outside"), true);
-    await page.click("Add Isaac to Claude Code");
+
+    await page.click("Connect Claude Code");
     await page.sees("claude mcp add --scope user isaac -- /Applications/");
     await page.sees("~/.claude/skills/isaac");
     await page.click("Cancel");
-    assert.equal(claude.added, 0);
-    claude.answer = { ok: false, said: "isaac already exists" };
-    await page.click("Add Isaac to Claude Code");
-    await page.click("Add");
-    await page.sees("Claude Code says: isaac already exists");
-    assert.equal(claude.added, 1);
-    claude.answer = { ok: true, hasGuide: true };
-    await page.click("Add");
-    await page.sees("New sessions of Claude Code can ask Isaac now.");
-    assert.equal(claude.added, 2);
-    // Now it is there, so the button repairs it.
-    claude.replaces = { isIsaac: true, points: "/Old/hey-isaac" };
+    assert.deepEqual(agents.ran, []);
+    agents.answers.push({ ok: false, said: "it is broken" });
+    await page.click("Connect Claude Code");
+    await page.click("Connect");
+    await page.sees("Claude Code says: it is broken");
+    assert.deepEqual(agents.ran, []);
+    await page.click("Connect");
+    await page.sees("Works. Claude Code reaches Isaac.");
+    await page.sees("Open a new session of Claude Code");
+    await page.click("Done");
+    await page.sees("Connected");
+    assert.equal(agents.ran.length, 1);
+
+    await page.click("Disconnect Claude Code");
+    await page.sees("It also deletes Isaac’s guide in ~/.claude/skills/isaac");
+    await page.click("Cancel");
+    await page.until('!document.querySelector("dialog")');
+
+    // Codex, with a test that says what is wrong.
+    await page.click("Connect Codex");
+    await page.sees("codex mcp add isaac -- /Applications/");
+    assert.doesNotMatch(await page.text(), /skills/);
+    agents.test = { ok: false, said: "" };
+    await page.click("Connect");
+    await page.sees("Codex started, but didn’t reach Isaac.");
+    await page.click("Done");
+    await page.until('!document.querySelector("dialog")');
+    const row =
+      'document.getElementById("test-codex").closest(".ln").innerText';
+    agents.test = { ok: true };
+    await page.click("Test Codex");
+    await page.until(`${row}.includes("Works. Codex reaches Isaac.")`);
+    agents.test = { ok: false, said: "Failed to connect" };
+    await page.click("Test Codex");
+    await page.until(
+      `${row}.includes("Codex didn’t reach Isaac. It says: Failed to connect")`,
+    );
+    await page.click("Disconnect Codex");
+    await page.sees("codex mcp remove isaac");
+    await page.click("Disconnect");
+    await page.until('!document.querySelector("dialog")');
+    assert.equal(agents.states.codex, "none");
+    await page.until('!document.getElementById("test-codex")');
+
+    // Any other agent gets the text to paste.
+    await page.click("Copy");
+    await page.sees("Copied.");
+    assert.deepEqual(JSON.parse(agents.copied[0]), {
+      mcpServers: {
+        isaac: {
+          command: "/Applications/Isaac.app/Contents/Resources/hey-isaac",
+          args: ["mcp"],
+        },
+      },
+    });
+
+    // What is there already is repaired, or replaced after a warning.
+    Object.assign(agents, { points: "/Old/hey-isaac" });
+    agents.states = { claude: "moved", codex: "missing" };
     await page.run('go("commands")');
-    await page.click("Add Isaac to Claude Code again");
+    await page.sees("Connected to another copy of Isaac: /Old/hey-isaac");
+    await page.sees("Not found on this computer.");
+    await page.click("Connect Claude Code");
     await page.sees("claude mcp remove --scope user isaac");
-    await page.sees("claude mcp add --scope user isaac -- /Applications/");
     assert.doesNotMatch(await page.text(), /isn’t this app/);
     await page.click("Cancel");
-    claude.replaces = { isIsaac: false, points: "/x/other" };
+    Object.assign(agents, { points: "/x/other" });
+    agents.states = { claude: "none", codex: "other" };
     await page.run('go("commands")');
-    await page.click("Add Isaac to Claude Code again");
-    await page.sees("/x/other");
-    await page.sees("isn’t this app");
+    await page.click("Connect Codex");
+    await page.sees("isn’t this app: /x/other");
     await page.click("Replace");
-    await page.sees("New sessions of Claude Code can ask Isaac now.");
-    assert.equal(claude.added, 3);
+    await page.sees("Codex knows Isaac now.");
+    await page.click("Done");
+    await page.until('!document.querySelector("dialog")');
     await page.click("Let other programs ask Isaac");
     await page.until(
       '!document.querySelector("main").innerText.includes("hey-isaac")',
     );
     assert.equal(personal.get("outside"), false);
+    assert.doesNotMatch(await page.text(), /Any other agent/);
   },
 
   async "OUT-8 a computer without the door says so"(start) {
@@ -1180,6 +1367,39 @@ const tests = {
     );
   },
 
+  async "every page keeps the same room on both sides, at any size of the window"(
+    start,
+  ) {
+    const { page } = await start(
+      {
+        full: true,
+        ready: ["openrouter", "chatgpt", "elevenlabs"],
+        vault: { place: "own", locked: false, ways: ["chip"] },
+      },
+      "settings",
+      "ai",
+    );
+    for (const width of [620, 761, 920, 1300]) {
+      page.win.setContentSize(width, 560);
+      await page.until(`innerWidth === ${width}`);
+      for (const section of sections) {
+        await page.run(`go(${JSON.stringify(section)})`);
+        const [left, right] = await page.run(`(() => {
+          const main = document.getElementById("main").getBoundingClientRect();
+          const all = [...document.querySelectorAll("#main .box, #main .box *, #main .after > *")]
+            .filter((n) => n.checkVisibility() && !n.closest(".sr"))
+            .map((n) => n.getBoundingClientRect());
+          return [
+            Math.min(...all.map((b) => b.left)) - main.left,
+            main.right - Math.max(...all.map((b) => b.right)),
+          ].map(Math.round);
+        })()`);
+        assert.ok(left >= 16, `${section} at ${width}: ${left} left`);
+        assert.equal(right, left, `${section} at ${width}`);
+      }
+    }
+  },
+
   async "SET-6 every sentence on the pages can be translated"(start) {
     // Everything that went through tr() gets a mark. What has none is listed.
     const mark = `translations.xx = new Proxy({}, {
@@ -1213,10 +1433,11 @@ const tests = {
     await page.run(`go("playbooks", { id: ${JSON.stringify(book.id)} })`);
     await collect();
     await page.run('go("voice")');
-    await page.run('document.getElementById("speech-change").click()');
-    await page.until('!!document.querySelector("dialog .md")');
+    await page.sees("Scribe v2");
     await collect();
-    await page.press("Escape");
+    await page.run("current.place = undefined; redraw()");
+    await page.sees("Whisper base");
+    await collect();
     await page.run('go("ai")');
     for (const id of ["add-openai", "add-server", "edit-openrouter"]) {
       await page.run(`document.getElementById("${id}").click()`);
@@ -1231,7 +1452,7 @@ const tests = {
       "[...Object.values(roles), ...Object.values(accessText)].flatMap((o) => Object.values(o))",
     );
     const data =
-      /^(?:OpenRouter|ChatGPT plan|Anthropic|Google|OpenAI|Rename the photos from the trip|General|Friday report|Weekly invoices|ElevenLabs|Scribe v[23]|Whisper base|Qwen3-ASR 0.6B|Nemotron 3.5 ASR 0.6B|English|right ⌥|GitHub|git|Vercel|Claude Code|\/x\/claude mcp (?:add|remove) .*|\/x\/other|"?\/Applications\/Isaac\.app.*|~\/Projects\/website|Resize pictures|Start focus|[A-Z][a-z]+ \d{4}|[A-Z][a-z]{2} \d.*|\d{1,2} [A-Z][a-z]{2},? .*|Chess|com\.example\.draw|Graphite|Blue|Ember|Invoices from Acme come as a link|The accountant is Priya|My editor is Zed|The folder is Finance.*|Mail|Finder|claude-sonnet-5\.6|claude-haiku-5\.5 · OpenRouter)$/;
+      /^(?:OpenRouter|ChatGPT plan|Anthropic|Google|OpenAI|Rename the photos from the trip|General|Friday report|Weekly invoices|ElevenLabs|Scribe v[23](?: · ElevenLabs)?|Whisper base|Qwen3-ASR 0.6B|Nemotron 3.5 ASR 0.6B|English|right ⌥|GitHub|git|Vercel|Claude Code|Codex|\/x\/(?:claude|codex) mcp (?:add|remove) .*|\{\s+"mcpServers"[^]*|"?\/Applications\/Isaac\.app.*|~\/Projects\/website|Resize pictures|Start focus|[A-Z][a-z]+ \d{4}|[A-Z][a-z]{2} \d.*|\d{1,2} [A-Z][a-z]{2},? .*|Chess|com\.example\.draw|Graphite|Blue|Ember|Invoices from Acme come as a link|The accountant is Priya|My editor is Zed|The folder is Finance.*|Mail|Finder|claude-sonnet-5\.6|claude-haiku-5\.5 · OpenRouter)$/;
     assert.deepEqual(
       [...plain].filter((text) => !early.includes(text) && !data.test(text)),
       [],
@@ -1293,10 +1514,40 @@ const pictures = {
     await take(page, "recording-draft");
     await page.click("Save recording");
     await page.sees("Saved. Say");
+    const { personal } = page.world;
+    const [saved] = personal.recordings();
+    const more = { inputs: [], steps: saved.steps.slice(0, 2) };
+    await personal.saveRecording({
+      ...saved,
+      ...more,
+      id: "r-0000000b",
+      playbookId: "general",
+      name: "Tidy up the desktop",
+      purpose: "Puts the pictures into one folder",
+    });
+    page.world.saved.library.addRun("general", {
+      at: Date.now(),
+      seconds: 9,
+      result: "done",
+      usd: 0,
+      unknown: 0,
+      planCalls: 0,
+      recording: "r-0000000b",
+    });
+    await page.sees("Tidy up the desktop");
+    await page.run('go("recordings")');
+    await page.sees("last run");
+    await take(page, "recordings");
+    await page.run(`go("playbooks", { id: "${book.id}" })`);
+    await page.sees("Allowed apps");
     await page.run(
-      'document.querySelector("#content > .group:nth-child(3)").scrollIntoView()',
+      'document.querySelector("[id^=place-]").closest(".group").scrollIntoView()',
     );
     await take(page, "recording-playbook");
+    await page.click("Add an existing one…");
+    await page.sees("Add a recording to this playbook");
+    await take(page, "recording-add");
+    await page.press("Escape");
     page.close();
   },
   async setup({ open, take }) {
@@ -1342,40 +1593,50 @@ const pictures = {
     await take(page, "dialog-delete");
     await page.press("Escape");
     await page.run('go("commands")');
-    await page.run(
-      'document.getElementById("use-outside").scrollIntoView({ block: "center" })',
-    );
-    await take(page, "settings-other-programs");
-    await page.click("Add Isaac to Claude Code");
+    const { agents } = page.world;
+    agents.states.codex = "missing";
+    await page.click("Connect Claude Code");
     await page.sees("claude mcp add");
-    await take(page, "dialog-claude-code");
-    await page.press("Escape");
-    page.world.claude.replaces = { isIsaac: false, points: "/x/other" };
+    await take(page, "dialog-agent");
+    await page.click("Connect");
+    await page.sees("Works.");
+    await take(page, "dialog-agent-works");
+    await page.click("Done");
+    await page.until('!document.querySelector("dialog")');
+    agents.states.codex = "other";
+    agents.points = "/x/other";
     await page.run('go("commands")');
-    await page.click("Add Isaac to Claude Code again");
+    await page.click("Connect Codex");
+    await page.sees("/x/other");
+    await take(page, "dialog-agent-replace");
+    await page.press("Escape");
+    agents.states.codex = "none";
+    await page.run('go("commands")');
+    await page.click("Test Claude Code");
+    await page.sees("Works.");
+    await page.run(
+      'document.getElementById("use-outside").closest(".group").scrollIntoView()',
+    );
+    await take(page, "settings-agents");
+    await page.run(
+      'document.getElementById("main").scrollTop = document.getElementById("main").scrollHeight',
+    );
+    await take(page, "settings-agents-any");
+    await page.click("Disconnect Claude Code");
     await page.sees("claude mcp remove");
-    await take(page, "dialog-claude-code-again");
+    await take(page, "dialog-agent-disconnect");
     await page.press("Escape");
     await page.run('go("voice")');
-    await page.click("Cloud provider");
-    await page.until('!!document.getElementById("key")');
-    await take(page, "dialog-speech-key");
-    await page.type("#speech-service", "server");
-    await page.until('!!document.getElementById("server-address")');
-    await take(page, "dialog-speech-server");
-    await page.type("#speech-service", "elevenlabs");
+    await page.click("ElevenLabs");
     await page.type("#key", "sk_" + "0123456789abcdef");
     await page.click("Connect");
-    await page.sees("$0.20 an hour");
-    await page.click("Test");
-    await page.sees("Works.");
-    await take(page, "dialog-speech");
-    await page.click("Use this model");
+    await page.click("Scribe v2");
     await page.sees("as sound.");
-    await page.run(
-      'document.getElementById("speech-change").scrollIntoView({ block: "center" })',
-    );
+    await page.sees("Scribe v3");
     await take(page, "settings-voice-service");
+    await placeTab(page, "On this Mac");
+    await page.sees("Nemotron");
+    await take(page, "settings-voice-local-helps");
     await page.run('go("privacy")');
     await take(page, "settings-privacy-service");
     page.world.login.mayStart = false;

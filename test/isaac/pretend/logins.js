@@ -73,7 +73,9 @@ function library({
   /** The page now, or why it can't be filled. */
   async function look() {
     const page = await hands.page();
-    if (!page || !Object.keys(page.boxes).length) return { refused: "no_box" };
+    if (!page) return { refused: "no_browser" };
+    if (!Object.keys(page.boxes).length)
+      return { refused: "no_box", site: originOf(page.url) };
     if (page.isUnknown) return { refused: "cannot_check" };
     if (page.isFramed) return { refused: "in_a_frame" };
     if (!originOf(page.url)) return { refused: "not_secure" };
@@ -85,7 +87,8 @@ function library({
       windowId: idOf(app, window),
     };
   }
-  const fits = (login, site) => login.sites.includes(site);
+  const bare = (site) => site.replace("://www.", "://");
+  const fits = (login, site) => login.sites.some((s) => bare(s) === bare(site));
 
   async function fill({ pageId, id, press }) {
     if (now.locked || now.broken) return "locked";
@@ -151,7 +154,7 @@ function library({
     },
     "logins.page": async () => {
       const { pageId, windowId, site, boxes, refused } = await look();
-      if (refused) return { refused };
+      if (refused) return { refused, ...(site && { site }) };
       const asks =
         boxes.password == null
           ? "username"
@@ -178,13 +181,24 @@ function library({
           voice,
         }));
     },
-    "logins.fill": fill,
+    "logins.fill": async (given) => ({ result: await fill(given) }),
     "logins.lock": () => {
       locks++;
       change({ locked: true });
       if (kept) kept = { ...kept, password: null };
     },
-    "logins.window": () => now.window,
+    // types: what the user saves in that window, or nothing if they close it
+    "logins.window": async (which, known) => {
+      const { types } = now;
+      if (types && which === "add")
+        saved.push({
+          ...amazon,
+          id: "0c".repeat(16),
+          sites: [known.site],
+          ...types,
+        });
+      return which === "add" ? { saved: !!types } : now.window;
+    },
     // Nothing kept any more, but still inside the 2 minutes: nobody can say.
     "logins.mayLeave": async ({ app, at, texts, picture }) => {
       const isOther = app != null && app !== kept?.app;

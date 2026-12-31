@@ -219,7 +219,8 @@ test("SAF-5 CTL-15 pasted words stay pasted after a crash, and a note that doesn
 test("CTL-15 a question about which recording is meant leaves a note that can be read", async (t) => {
   const s = together(t, { controls: [button(1, "Create")] });
   const { id } = await s.book({ name: "Bills" });
-  const one = recorded([pressed("Create")]);
+  const { id: work } = await s.book({ name: "Work" });
+  const one = { ...recorded([pressed("Create")]), playbookId: work };
   await s.personal.saveRecording(one);
   const twin = { ...one, id: "r-0000000b", name: "Invoice.", playbookId: id };
   await s.personal.saveRecording(twin);

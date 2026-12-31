@@ -8,6 +8,7 @@ const net = require("node:net");
 const os = require("node:os");
 const path = require("node:path");
 const { openDoor } = require("../../../app/isaac/mac/door");
+const { createAgents } = require("../../../app/isaac/outside/agents");
 const built = path.join(__dirname, "../../../native/mac/build/hey-isaac");
 const skip =
   process.platform !== "darwin"
@@ -16,7 +17,7 @@ const skip =
 const caller = { app: "Demo", path: "/Applications/Demo.app", pid: 5 };
 
 /** The door of a pretend app, with its messenger where the real app has it. */
-async function setup(t, onCall, more = {}) {
+async function setup(t, onCall, { open = openDoor, ...more } = {}) {
   const name = `Isaac door test ${process.pid}`;
   const folder = path.join(os.homedir(), "Library/Application Support", name);
   const bundle = fs.mkdtempSync(path.join(os.tmpdir(), "isaac-door-"));
@@ -27,7 +28,7 @@ async function setup(t, onCall, more = {}) {
     path.join(bundle, "Contents/Info.plist"),
     `<?xml version="1.0"?><plist version="1.0"><dict><key>CFBundleDisplayName</key><string>${name}</string></dict></plist>`,
   );
-  const close = await openDoor({
+  const close = await open({
     folder,
     messenger,
     onCall,
@@ -200,6 +201,7 @@ test(
   async (t) => {
     const mac = require("../../../app/isaac/mac").load();
     let calls = 0;
+    const own = [];
     // This test is Isaac here, and it calls itself.
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "isaac-own-"));
     t.after(() => fs.rmSync(folder, { recursive: true }));
@@ -207,6 +209,7 @@ test(
       folder,
       messenger: process.execPath,
       onCall: () => calls++,
+      onOwn: (args) => own.push(args),
     });
     t.after(close);
     const s = net.connect(path.join(folder, "door/hey"));
@@ -216,6 +219,60 @@ test(
     await once(s, "end");
     s.destroy();
     assert.match(said, /"end":3/);
+    assert.equal(calls, 0);
+    assert.deepEqual(own, [["x"]]);
+  },
+);
+
+test(
+  "OUT-2 an agent that is tested comes up to the door, and no further",
+  { skip },
+  async (t) => {
+    const mac = require("../../../app/isaac/mac").load();
+    const listeners = new Set();
+    let calls = 0;
+    const { messenger } = await setup(t, null, {
+      ask: null,
+      open: (door) =>
+        mac.door({
+          ...door,
+          onCall: () => calls++,
+          onOwn: (args) => listeners.forEach((listener) => listener(args)),
+        }),
+    });
+    // A pretend Codex: it knows the entry, and starts that when it is asked for its servers.
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "isaac-agent-"));
+    t.after(() => fs.rmSync(home, { recursive: true }));
+    const codex = path.join(home, "codex");
+    const entry = JSON.stringify({
+      transport: { command: messenger, args: ["mcp"] },
+    });
+    const write = (server) =>
+      fs.writeFileSync(
+        codex,
+        `#!/bin/sh
+if [ "$1" = mcp ]; then echo '${entry}'; exit; fi
+read a; read b; read c
+"${server}" mcp </dev/null
+echo '{"id":2,"result":{}}'
+`,
+        { mode: 0o755 },
+      );
+    const agents = createAgents({
+      computer: mac,
+      home,
+      find: async () => codex,
+      messenger,
+      onOwn: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      limitMs: 10_000,
+    });
+    write(messenger);
+    assert.deepEqual(await agents.test("codex"), { ok: true });
+    write("/not/there");
+    assert.deepEqual(await agents.test("codex"), { ok: false, said: "" });
     assert.equal(calls, 0);
   },
 );

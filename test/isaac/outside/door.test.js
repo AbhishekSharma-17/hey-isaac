@@ -1,11 +1,8 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
-const { claudeCode } = require("../../../app/isaac/outside/claude-code");
 const { serve } = require("../../../app/isaac/outside/door");
-const { computer } = require("../pretend/computer");
 const { pretend } = require("../pretend/part");
 
 const caller = {
@@ -179,138 +176,6 @@ test("OUT-2 speaks MCP with three tools", async () => {
   assert.equal((await ask("resources/list")).error.code, -32601);
   c.say("{\n");
   assert.match(c.out(), /Parse error/);
-});
-
-/** The button in front of a pretend Claude Code. program: what it says and gives. */
-const messenger = "/Applications/Isaac Dev.app/Contents/Resources/hey-isaac";
-/** entry: what Claude Code already has under the name isaac. */
-function button(t, { entry, program, ...more } = {}) {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "isaac-home-"));
-  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
-  const others = { shop: { command: "/x/shop" } };
-  if (entry)
-    fs.writeFileSync(
-      path.join(home, ".claude.json"),
-      JSON.stringify({ mcpServers: { ...others, isaac: entry } }),
-    );
-  const mac = computer({ program });
-  const link = () =>
-    claudeCode({
-      computer: mac,
-      home,
-      claude: "/opt/x y/claude",
-      messenger,
-      ...more,
-    });
-  const starts = () =>
-    mac.calls.filter(([f]) => f === "program.start").map(([, s]) => s);
-  const guide = path.join(home, ".claude/skills/isaac/SKILL.md");
-  return { guide, home, link, mac, starts };
-}
-const addLine = `"/opt/x y/claude" mcp add --scope user isaac -- "${messenger}" mcp`;
-const removeLine = `"/opt/x y/claude" mcp remove --scope user isaac`;
-const typed = ({ program, args }) => [program, ...args].join(" ");
-const bare = (line) => line.replaceAll('"', "");
-
-test("OUT-2 the button shows the exact command first, and starts nothing before the click", async (t) => {
-  const { guide, link, mac, starts } = button(t);
-  const { add, replaces, shown } = await link();
-  assert.deepEqual(shown, [addLine], "with the full path of what runs");
-  assert.equal(replaces, null);
-  assert.equal(mac.calls.length, 0);
-  assert.ok(!fs.existsSync(guide));
-  assert.deepEqual(await add(), { ok: true, hasGuide: true });
-  assert.deepEqual(starts().map(typed), shown.map(bare));
-});
-
-test("OUT-2 the button repairs an Isaac that is already there", async (t) => {
-  const entry = { command: "/Old/Isaac.app/Contents/Resources/hey-isaac" };
-  const w = button(t, { entry: { ...entry, args: ["mcp"] } });
-  const { add, replaces, shown } = await w.link();
-  assert.deepEqual(shown, [removeLine, addLine]);
-  assert.deepEqual(replaces, { isIsaac: true, points: entry.command });
-  assert.equal(w.mac.calls.length, 0);
-  assert.deepEqual(await add(), { ok: true, hasGuide: true });
-  assert.deepEqual(w.starts().map(typed), shown.map(bare));
-  assert.ok(fs.existsSync(w.guide), "the half that was missing");
-  for (const { args } of w.starts()) assert.ok(args.includes("isaac"));
-});
-
-test("OUT-2 the button says so if isaac is something else, without its keys", async (t) => {
-  const key = "sk-" + "ant-api03-" + "abcdefgh12345678";
-  for (const [entry, points] of [
-    [{ command: "/x/other", args: ["--token", key] }, "/x/other"],
-    [{ command: "/x/hey-isaac", args: ["--other"] }, "/x/hey-isaac"],
-    [
-      { type: "http", url: `https://example.com/${key}?key=${key}` },
-      "https://example.com",
-    ],
-    [{ type: "http", url: "no address" }, ""],
-    ["odd", ""],
-  ]) {
-    const { replaces, shown } = await button(t, { entry }).link();
-    assert.deepEqual(replaces, { isIsaac: false, points });
-    assert.equal(shown.length, 2);
-  }
-  // A file that nobody can read is Claude Code's to complain about.
-  const broken = button(t);
-  fs.writeFileSync(path.join(broken.home, ".claude.json"), "{");
-  assert.equal((await broken.link()).replaces, null);
-});
-
-test("OUT-2 if removing fails, nothing is added", async (t) => {
-  const program = { code: 1, out: "No such server\n" };
-  const w = button(t, { entry: { command: "/x/hey-isaac" }, program });
-  const { ok, said } = await (await w.link()).add();
-  assert.deepEqual([ok, said], [false, "No such server"]);
-  assert.equal(w.starts().length, 1);
-});
-
-test("OUT-2 a claude that hangs is ended", async (t) => {
-  const program = { done: new Promise(() => {}) };
-  const w = button(t, { program, limitMs: 20 });
-  assert.equal((await (await w.link()).add()).ok, false);
-  assert.ok(w.mac.calls.some(([f]) => f === "program.stop"));
-  assert.ok(!fs.existsSync(w.guide));
-});
-
-test("OUT-3 the button also saves the guide, but never over one that is there", async (t) => {
-  const { guide, link } = button(t);
-  const add = async () => (await link()).add();
-  await add();
-  assert.match(fs.readFileSync(guide, "utf8"), /^---\nname: isaac\n/);
-  assert.deepEqual(fs.readdirSync(path.dirname(guide)), ["SKILL.md"]);
-  fs.writeFileSync(guide, "my own");
-  assert.deepEqual(await add(), { ok: true, hasGuide: true });
-  assert.equal(fs.readFileSync(guide, "utf8"), "my own");
-  // Empty, or a link to nothing: there is no guide yet.
-  for (const spoil of [
-    () => fs.writeFileSync(guide, "\n"),
-    () => (fs.rmSync(guide), fs.symlinkSync("/not/there", guide)),
-  ]) {
-    spoil();
-    assert.deepEqual(await add(), { ok: true, hasGuide: true });
-    assert.match(fs.readFileSync(guide, "utf8"), /name: isaac/);
-  }
-  // A folder of that name, or a file where the folder should be.
-  fs.rmSync(guide);
-  fs.mkdirSync(guide);
-  assert.deepEqual(await add(), { ok: true, hasGuide: false });
-  const other = button(t);
-  fs.writeFileSync(path.join(other.home, ".claude"), "");
-  const { ok, hasGuide } = await (await other.link()).add();
-  assert.deepEqual([ok, hasGuide], [true, false]);
-});
-
-test("OUT-2 if Claude Code refuses, its reason comes back and no guide is saved", async (t) => {
-  const { guide, link } = button(t, {
-    program: { code: 1, out: "\nIt is broken\n" },
-  });
-  assert.deepEqual(await (await link()).add(), {
-    ok: false,
-    said: "It is broken",
-  });
-  assert.ok(!fs.existsSync(guide));
 });
 
 test("OUT-3 the skill says when to call Isaac, how, and what comes back", () => {

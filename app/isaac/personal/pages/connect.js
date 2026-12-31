@@ -46,6 +46,7 @@ const providerRows = (lines, done) =>
 
 /**
  * A new provider, or one from before with a new key, name or base URL.
+ * line.onlySpeech: the page Voice asks for its model itself.
  * done(line): it works, or it was saved and couldn't be checked yet.
  */
 function connectDialog(line, done) {
@@ -248,7 +249,7 @@ const serverDialog = (line, done) =>
               ask("connectServer", { ...fields.read(), anyway: isAnyway }),
             async after(made) {
               try {
-                if (!line.address) await serverModel(made);
+                if (!line.address && !line.onlySpeech) await serverModel(made);
               } finally {
                 await done(made);
               }

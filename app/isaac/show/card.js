@@ -1,5 +1,6 @@
-// The page of a card. It shows the view it gets. Its buttons copy, pin, close
-// and turn to the next answer. None of them can approve or start anything.
+// The page of a card. It shows the view it gets. Its buttons copy, pin, close,
+// turn to the next answer and take something off the list. None of them can approve
+// or start anything.
 const $ = (id) => document.getElementById(id);
 const card = $("card");
 const LONG = 3; // tasks named below the answer. The rest is a number
@@ -37,15 +38,42 @@ function fit() {
 }
 new ResizeObserver(fit).observe(card);
 
-function steps({ steps }) {
+/** what: { task } or { task, step }. The window says no more, and Isaac checks it. */
+const cross = (label, what) =>
+  round("off", tr("Remove: {label}", { label }), "close", (event) => {
+    event.stopPropagation(); // it isn't the click that gives the keyboard back
+    app.tell("remove", what);
+  });
+/**
+ * One row for each item. A row that didn't change stays the same node, or a click
+ * would be lost, and the keyboard goes on to the next × when one is gone.
+ */
+function fill(list, items, row) {
+  const crosses = () => [...list.querySelectorAll(".off")];
+  const at = crosses().indexOf(document.activeElement);
+  const wanted = items.map((item) => JSON.stringify(item));
+  for (const node of [...list.children])
+    if (!wanted.includes(node.said)) node.remove();
+  items.forEach((item, i) => {
+    if (list.children[i]?.said === wanted[i]) return;
+    const old = [...list.children].find((node) => node.said === wanted[i]);
+    const node = old ?? row(item);
+    node.said = wanted[i];
+    list.insertBefore(node, list.children[i] ?? null);
+  });
+  if (at < 0 || list.contains(document.activeElement)) return;
+  (crosses()[at] ?? crosses().at(-1) ?? $("body")).focus();
+}
+
+function steps({ steps, task }) {
   const list = $("steps");
   list.hidden = !steps.length;
-  steps.forEach((step, i) => {
-    const key = JSON.stringify(step);
-    if (list.children[i]?.said === key) return;
+  const items = steps.map((step) => ({ ...step, task }));
+  fill(list, items, (step) => {
     const { circle, words } = STATUS[step.status];
     const isOff = ["failed", "skipped"].includes(step.status);
-    const node = h(
+    const isOpen = ["todo", "doing"].includes(step.status);
+    return h(
       `li.${step.status}`,
       step.status === "doing" && { "aria-current": "step" },
       h("span.st" + (circle && "." + circle)),
@@ -55,12 +83,9 @@ function steps({ steps }) {
         step.label,
         words && h(isOff ? "small" : "span.sr", null, ` ${words}`),
       ),
+      task && isOpen && cross(step.label, { task, step: step.id }),
     );
-    node.said = key;
-    if (list.children[i]) list.children[i].replaceWith(node);
-    else list.append(node);
   });
-  while (list.children.length > steps.length) list.lastChild.remove();
 }
 
 // Paragraphs that didn't change stay the same nodes. So a selection and the
@@ -94,24 +119,25 @@ function answer({ answer: id, text, ended }) {
   heard = { id, to };
 }
 
-function foot({ jobs, queue, more, keeps, cost }) {
-  const line = (word, { label, from }) =>
+function foot({ now, jobs, queue, more, keeps, cost }) {
+  const extra = queue.length - LONG;
+  const items = [
+    ...(now ? [{ word: tr("Now"), ...now }] : []),
+    ...jobs.map((job) => ({ word: tr("Also"), ...job })),
+    ...queue
+      .slice(0, LONG)
+      .map((task, i) => ({ word: i ? tr("Then") : tr("Next"), ...task })),
+    ...(extra > 0 ? [{ label: tr("and {n} more", { n: extra }) }] : []),
+  ];
+  fill($("queue"), items, ({ id, word, label, from }) =>
     h(
       "li",
       null,
       h("b", null, word),
       h("span", { dir: "auto", title: label }, label),
       from && h("small", null, tr("from {name}", { name: from })),
-    );
-  const extra = queue.length - LONG;
-  $("queue").replaceChildren(
-    ...jobs.map((job) => line(tr("Also"), job)),
-    ...queue
-      .slice(0, LONG)
-      .map((task, i) => line(i ? tr("Then") : tr("Next"), task)),
-    ...(extra > 0
-      ? [h("li", null, h("b"), tr("and {n} more", { n: extra }))]
-      : []),
+      id && cross(label, { task: id }),
+    ),
   );
   $("more").hidden = !more;
   say(

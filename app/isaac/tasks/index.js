@@ -14,6 +14,7 @@ const { createWorker } = require("./worker");
 const { createListening } = require("./listening");
 const { createReply } = require("./reply");
 const { createSentences } = require("./sentences");
+const { without } = require("./checklist");
 const { createEdit } = require("./edit");
 const { createFace, noteOf } = require("./face");
 const { createLine, newSeats } = require("./line");
@@ -24,7 +25,7 @@ const { bounded, quietly } = require("./time");
 const LIMITS = {
   jobs: 3, // beside the task on the screen
   sort: 1500, // until a sentence is sorted
-  join: 2000, // speech that goes on belongs to the request before it
+  join: 2000, // speech that goes on so soon belongs to the request before it
   called: 8000, // after "Hey Isaac" words are for Isaac
   opened: 30_000, // and after a click on the microphone
   hands: 1200, // after the user's last click or key the next step may come
@@ -89,7 +90,6 @@ function createTasks(parts) {
     stop,
     correct,
     add,
-    join,
     handsOn,
     released: () => released,
   };
@@ -111,7 +111,7 @@ function createTasks(parts) {
   const listening = createListening(desk);
   Object.assign(desk, listening, createSentences({ ...desk, ...listening }));
   const worker = createWorker(desk);
-  const edit = createEdit(desk);
+  const edit = createEdit(desk, worker.end);
 
   function isRunning(id) {
     const { state, reason } = book.get(id) ?? {};
@@ -212,7 +212,7 @@ function createTasks(parts) {
     const isDoing = !!book.memo(id).doing;
     toPaused(id, by);
     if (usesKeys(id) && isDoing) releaseKeys();
-    desk.notice(`Paused. ${why}`, step && { id, step });
+    desk.notice(`Paused. ${why}`, step && { id, step }, id);
     desk.tell();
   }
 
@@ -263,9 +263,10 @@ function createTasks(parts) {
 
   function stop(by = "user", taskId, at = Date.now()) {
     if (!taskId) for (const tell of [...listeners.stop]) quietly(tell);
-    // A program ends only what it started. The user's Stop holds the others too.
-    if (taskId && (taskId !== seats.current || by === "tool"))
-      return stopOther(taskId);
+    // A program ends only what it started, and the × only its own line. The user's
+    // Stop holds the others too.
+    if (taskId && (taskId !== seats.current || ["tool", "button"].includes(by)))
+      return stopOther(taskId, by);
     const { current, jobs } = seats;
     // A second Stop doesn't change what "carry on" brings back.
     const isStopped = !current && seats.last && !jobs.some(isRunning);
@@ -300,10 +301,10 @@ function createTasks(parts) {
   function moveOn() {
     const isOld = (id) => {
       const { state, reason, from } = book.get(id);
-      const { pausedBy, haltedAt } = book.memo(id);
+      const { pausedBy, haltedAt, isAside } = book.memo(id);
       if (from === "tool") return false;
       if (state === "queued") return seats.held;
-      if (state === "waiting") return reason === "answer";
+      if (state === "waiting") return reason === "answer" || !!isAside;
       const isTheirs = ["voice", "button", "key", "esc", "user"];
       const isNew = Date.now() - haltedAt < limits.aside;
       return state === "paused" && !(isTheirs.includes(pausedBy) && isNew);
@@ -311,12 +312,8 @@ function createTasks(parts) {
     const { current, jobs, queue } = seats;
     for (const id of [current, ...jobs, ...queue].filter(Boolean)) {
       if (!isOld(id)) continue;
-      desk.talk.event(
-        id,
-        "Put aside unfinished, because the person went on to something else",
-      );
       desk.leaveSeats(id);
-      cut(id, { state: "stopped" });
+      desk.putAside(id);
     }
     if (!seats.queue.length) seats.held = false;
   }
@@ -333,8 +330,11 @@ function createTasks(parts) {
     await desk.notes.save();
     return true;
   }
-  function stopOther(id) {
+  function stopOther(id, by) {
     if (book.isOver(id)) return false;
+    if (by !== "tool") desk.talk.event(id, "The person stopped this");
+    // The bar may still ask or say why this one paused.
+    if (seats.current === id || seats.question?.id === id) desk.notice();
     if (seats.queue[0] === id) desk.endQuestion();
     desk.leaveSeats(id);
     cut(id, { state: "stopped" });
@@ -379,8 +379,13 @@ function createTasks(parts) {
   }
   /** ready: { steps, memo } of a recording (recordings/ready.js) */
   function equip(id, { playbookId, steps, memo }) {
-    Object.assign(book.memo(id), memo);
-    book.patch(id, { steps, ...(playbookId && { playbookId }) });
+    const gone = book.memo(id).gone.map((g) => g.id);
+    const plan = without(memo.plan, ...gone);
+    Object.assign(book.memo(id), { ...memo, plan });
+    book.patch(id, {
+      steps: without(steps, ...gone),
+      ...(playbookId && { playbookId }),
+    });
   }
   /** One thing more. What is under way goes on, unless it can't be taken back. */
   function add(id, text) {
@@ -391,16 +396,6 @@ function createTasks(parts) {
     memo.replan = true;
     book.patch(id, { corrections: [...book.get(id).corrections, text] });
   }
-  /** The user went on speaking before anything happened: it is one request. */
-  function join(id, text) {
-    const request = `${book.get(id).request} ${text}`;
-    book.said({ text: request, source: "spoken" }); // only speech is joined
-    desk.talk.person(id, text);
-    halt(id, { request, steps: [] });
-    book.memo(id).plan = [];
-    run(id);
-  }
-
   // ---- The one question before every step
 
   function mayAct({ taskId, epoch, frameId }) {
@@ -410,7 +405,7 @@ function createTasks(parts) {
     if (epoch !== memo.run.epoch || !isRunning(taskId)) return false;
     if (frameId != null && frameId !== doing.frameId) return false;
     if (doing.lock && lock.holder() !== taskId) return false;
-    if (handsOn(memo) || desk.mustWait(memo, doing.risky)) {
+    if (handsOn(memo) || desk.mustWait(doing.risky)) {
       doing.held = true;
       return false;
     }

@@ -271,6 +271,29 @@ function createShow({
       },
       next: (key) => answers.close(answerIn(key)),
       keep,
+      remove(_, what) {
+        const { task, step } = what ?? {};
+        const one = list.find((t) => t.id === task && !isOver(t));
+        if (!one) return;
+        const isOpen = (s) => ["todo", "doing"].includes(s.status);
+        const failed = "I couldn’t take that off the list.";
+        if (step === undefined)
+          return attempt(async () => {
+            // Nothing is painted in between, or the open list would close and open
+            // again: it goes on with the task that has its turn then.
+            waiting?.();
+            waiting = () => {};
+            try {
+              await tasks.stop("button", one.id);
+            } finally {
+              waiting = null;
+            }
+            if (one.id === wanted) wanted = active(list)[0]?.id ?? null;
+            refresh();
+          }, failed);
+        if (one.steps.some((s) => s.id === step && isOpen(s)))
+          attempt(() => tasks.edit(one.id, { remove: step }), failed);
+      },
       bar: focusAfter,
     },
   });
@@ -286,6 +309,7 @@ function createShow({
   let quieter = null;
   /** The cursor is there from the first step to the end of the task. */
   const isBusy = () => list.some((t) => t.state === "running");
+  const isOver = (t) => ["done", "failed", "stopped"].includes(t.state);
   function sayBeside() {
     const now = app.look === "working" ? app.text : "";
     if (now === says) return quieter?.();
@@ -379,7 +403,6 @@ function createShow({
 
   // ---- What the others say
   tasks.on("change", (next) => {
-    const isOver = (t) => ["done", "failed", "stopped"].includes(t.state);
     const wasOn = (t) => list.some((o) => o.id === t.id && !isOver(o));
     const over = next.findLast((t) => isOver(t) && wasOn(t));
     if (over)

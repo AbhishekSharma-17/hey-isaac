@@ -35,6 +35,13 @@ const alias = (wanted) => {
     : null;
 };
 
+/** The app with exactly this name, or undefined. */
+function sameApp(wanted, apps) {
+  const name = joined(plain(wanted).replace(kind, ""));
+  const exact = [joined(wanted), name, alias(wanted)];
+  return name ? apps.find((a) => exact.includes(joined(a.name))) : undefined;
+}
+
 /**
  * whichApp("spari", [{ name, bundle?, … }]) -> { app }, or { near: [names] } if
  * no single one is clearly meant.
@@ -42,9 +49,8 @@ const alias = (wanted) => {
 function whichApp(wanted, apps) {
   const name = joined(plain(wanted).replace(kind, ""));
   const last = (app) => plain(app.name).split(" ").at(-1);
-  const exact = [joined(wanted), name, alias(wanted)];
-  const same = apps.find((app) => exact.includes(joined(app.name)));
-  if (name && same) return { app: same }; // of two with one name the computer says so
+  const same = sameApp(wanted, apps);
+  if (same) return { app: same }; // of two with one name the computer says so
   const ways = [
     (app) => last(app) === name, // “Chrome” is Google Chrome, also beside “Chrome Remote Desktop”
     (app) => joined(app.name).startsWith(name),
@@ -71,4 +77,4 @@ function whichApp(wanted, apps) {
   return { near: all.slice(0, 5).map(({ app }) => app.name) };
 }
 
-module.exports = { whichApp };
+module.exports = { sameApp, whichApp };

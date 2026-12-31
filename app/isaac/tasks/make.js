@@ -46,6 +46,7 @@ function createMaker({ book, personal, seats, talk }) {
         replan: !fixed || !!change || memo.replan,
         isPart: true,
         ...past(memo),
+        gone: memo.gone,
         ...(fixed && { replay, plan, trail, touched }),
         // Its last step may still be on its way. The worker waits for it.
         before: memo.before ?? (memo.inFlight ? memo : null),

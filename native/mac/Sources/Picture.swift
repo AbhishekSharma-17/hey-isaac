@@ -51,6 +51,26 @@ enum Picture {
         let black = (mask + boxes + moved + before.map(\.frame) + after.map(\.frame).filter { f in !before.contains { $0.frame == f } }).filter { $0.intersects(crop) }
         return Shot(image: black.isEmpty ? image : try paint(image, of: crop, black: black), area: crop, hidden: black.count)
     }
+    // MARK: glass
+
+    /// Is almost nothing drawn in this window? Some programs keep a see-through one over all others, for a frame or a notice.
+    /// macOS lets clicks through where nothing is drawn. nil: nobody can tell.
+    static func isEmpty(_ id: CGWindowID, until end: Double) -> Bool? {
+        guard CGPreflightScreenCaptureAccess(),
+              let content: SCShareableContent = try? wait(until: end, { SCShareableContent.getExcludingDesktopWindows(false, onScreenWindowsOnly: true, completionHandler: $0) }),
+              let window = content.windows.first(where: { $0.windowID == id }) else { return nil }
+        let c = SCStreamConfiguration(); c.width = 96; c.height = 64; c.showsCursor = false; c.capturesAudio = false; c.shouldBeOpaque = false; c.backgroundColor = .clear; c.ignoreShadowsSingleWindow = true
+        guard let image: CGImage = try? wait(until: end, { SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: window), configuration: c, completionHandler: $0) }) else { return nil }
+        return isMostlyClear(image)
+    }
+    static func isMostlyClear(_ image: CGImage) -> Bool? {
+        let w = image.width, h = image.height
+        guard w * h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let data = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        let clear = (0..<w * h).filter { data[$0 * 4 + 3] < 26 }.count
+        return Double(clear) >= 0.7 * Double(w * h)
+    }
     private static func frontWindow() -> CGRect? {
         guard let pid = Apps.front() else { return nil }
         return Guard.windows().first { $0.pid == pid && $0.layer == 0 }?.frame

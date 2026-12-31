@@ -115,6 +115,93 @@ test("EYE-3 of other apps’ windows nothing is in the picture, before or behind
   assert.doesNotMatch(text, /Behind|Before|Notice|made-up-secret|Password/);
 });
 
+/** Another app with a window of its own, as the library reads it. */
+const ask = { x: 650, y: 380, w: 300, h: 200 };
+const ok = button("ok", "OK", 520, { x: 800 });
+function besides(all, more = {}) {
+  const { read } = all.c;
+  all.c.read = async (pid, options) =>
+    pid === 2
+      ? {
+          texts: [],
+          complete: true,
+          web: null,
+          webAreas: [],
+          passwordActive: false,
+          app: { pid: 2, name: "Updater", bundle: "test.updater" },
+          window: { ...ask, id: 2, title: "", modal: false },
+          controls: [ok],
+          ...more,
+        }
+      : read(pid, options);
+  const { frame } = all.c;
+  all.c.frame = async (ref) =>
+    ref === "ok" ? { ...ok, visible: true } : frame(ref);
+  return all;
+}
+
+test("EYE-1 what another app shows above the window can be seen and pressed", async () => {
+  const words = [word("Update ready", 700, 440)];
+  const { eyes } = besides(wide({ words }, { over: [win(2, ask)] }));
+  const view = await eyes.capture();
+  assert.match(shows(view), /Update ready/);
+  const at = view.controls.findIndex((c) => c.name === "OK");
+  assert.equal(view.controls[at].near, "Updater");
+  for (const target of [{ ref: at + 1 }, { words: "OK" }]) {
+    const found = await eyes.find(target, 1, "act");
+    assert.deepEqual([found.ref, found.pid], ["ok", 2], JSON.stringify(found));
+  }
+});
+
+test("EYE-1 a window that lies over all of the one in front is what is seen", async () => {
+  const all = { ...front, x: 90, w: 1100 };
+  const { eyes } = besides(wide({}, { over: [win(2, all)] }), {
+    window: { ...all, id: 2, title: "", modal: false },
+  });
+  const view = await eyes.capture();
+  const names = view.controls.map((c) => c.name);
+  assert.ok(names.includes("OK") && !names.includes("Save"), String(names));
+});
+
+test("EYE-3 another window stays black if it wasn’t read or could show a password", async () => {
+  const words = [word("Update ready", 700, 440)];
+  for (const more of [
+    { complete: false },
+    { passwordActive: true },
+    { passwordActive: null },
+    { controls: [ok, password(450, { x: 700 })] },
+    { controls: [] }, // it reports nothing
+    { app: { pid: 2, name: "1Password", bundle: "com.1password.1password" } },
+    { app: { pid: 2, name: "Chrome", bundle: "com.google.Chrome" } }, // no address
+    { webAreas: [{ ...ask, url: "https://vault.bitwarden.com/" }] },
+    { window: { ...ask, x: 0, id: 2, title: "", modal: false } }, // another one
+  ]) {
+    const { eyes } = besides(wide({ words }, { over: [win(2, ask)] }), more);
+    const view = await eyes.capture();
+    const what = JSON.stringify(more);
+    assert.doesNotMatch(shows(view), /Update ready/, what);
+    assert.ok(!view.controls.some((c) => c.name === "OK"), what);
+  }
+});
+
+test("EYE-3 where a window that was read lies over a black one, it is seen", async () => {
+  const words = [word("Update ready", 1300, 440)];
+  const beside = { ...ask, x: 1200 };
+  const { eyes } = besides(
+    wide(
+      { words },
+      { under: [win(2, beside), win(5, { x: 1150, y: 200, w: 400, h: 600 })] },
+    ),
+    {
+      window: { ...beside, id: 2, title: "", modal: false },
+      controls: [{ ...ok, x: 1300 }],
+    },
+  );
+  const view = await eyes.capture();
+  assert.match(shows(view), /Update ready/);
+  assert.ok(view.controls.some((c) => c.name === "OK"));
+});
+
 test("EYE-1 without any window the desktop and the Dock are still there", async () => {
   for (const start of [{ window: null }, { away: true }]) {
     const { eyes } = wide(
@@ -192,4 +279,33 @@ test("EYE-3 what macOS asks over the window is named, so that the person can ans
   const { held, message } = await eyes.capture();
   assert.equal(held, "mac_asks");
   assert.match(message, /Your Mac asks something that only you can answer/);
+});
+
+test("EYE-1 an extension’s frame in a page is black, and the rest is seen", async () => {
+  const url = "chrome-extension://abcdef/list.html";
+  const frame = {
+    url,
+    empty: false,
+    closed: true,
+    x: 700,
+    y: 400,
+    w: 300,
+    h: 90,
+  };
+  const words = [word("bo@example.com", 720, 440)];
+  const over = [win(2, ask)];
+  const { eyes } = besides(wide({ words }, { over }), {
+    webAreas: [frame],
+    controls: [ok],
+  });
+  const view = await eyes.capture();
+  assert.ok(view.controls.some((c) => c.name === "OK"));
+  assert.doesNotMatch(shows(view), /bo@example/);
+  // One that was looked into counts as a password manager, as before.
+  const opened = besides(wide({ words }, { over }), {
+    webAreas: [{ ...frame, closed: false }],
+    controls: [ok],
+  });
+  const other = await opened.eyes.capture();
+  assert.ok(!other.controls.some((c) => c.name === "OK"));
 });

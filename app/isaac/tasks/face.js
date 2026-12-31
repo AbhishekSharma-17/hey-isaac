@@ -7,6 +7,7 @@ const { tidy } = require("../tidy");
 function createFace(desk) {
   const { book, show, listeners } = desk;
   let notice = ""; // why Isaac paused, or what it asks
+  let about = null; // the paused task that it is about
   let mic = { on: false };
   let waits = false;
   let said = 0;
@@ -38,7 +39,10 @@ function createFace(desk) {
     const isPaused = (id) => book.get(id).state === "paused";
     return active().some(isPaused) ? "paused" : "off";
   }
+  /** The reason for a pause says nothing once that task went on or ended. */
+  const isStale = () => !!about && book.get(about)?.state !== "paused";
   function appState() {
+    if (isStale()) [notice, about, desk.seats.question] = ["", null, null];
     const id = active().find(desk.isRunning) ?? active()[0];
     const task = book.get(id);
     const doing = book.memo(id)?.doing;
@@ -74,8 +78,9 @@ function createFace(desk) {
       });
     },
     /** What the bar says. With it goes the question that was there before. */
-    notice(text = "", question = null) {
+    notice(text = "", question = null, taskId = null) {
       notice = text;
+      about = taskId;
       desk.seats.question = question;
       changed();
     },
@@ -105,7 +110,7 @@ function noteOf(task, { before, ...memo }, words) {
         steps: steps.length,
       },
     }),
-    ours: memo.ours,
+    ours: [...memo.gone.map((g) => g.text), ...memo.ours],
     pasted: pasted !== false,
     stepsDone: done,
     ...(about && { aboutTo: about }),

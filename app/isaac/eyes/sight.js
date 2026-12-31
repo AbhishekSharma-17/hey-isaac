@@ -1,9 +1,8 @@
 // The one way to see the screen. Every picture, every search for words and every
 // text comes through here, and nothing else in Eyes asks the computer for them.
 //
-// A picture shows the display with the window in front, the desktop, the Dock and the
-// menu bar. Only the window in front was read, so all others are black, and password
-// boxes too. The window is read before and after the picture. If anything moved in between, nobody can say where a password box
+// A picture shows the display as the person sees it. Every window in it was read first.
+// What couldn't be read or may show a password is black, and password boxes always are. The window is read before and after the picture. If anything moved in between, nobody can say where a password box
 // was at that moment, so that picture is thrown away.
 const areas = require("./areas");
 const {
@@ -19,6 +18,8 @@ const {
 const LONGEST = 1568; // more is made smaller by some models, and then small text blurs
 const TRIES = 4;
 const TITLE = 30; // points. The title bar says nothing about the contents
+const OTHERS = 3; // apps that are read beside the one in front
+const LITTLE = 24; // points. What looks out less than that says nothing
 
 /** Why there is no picture. `held` and `message` go out as a Held. */
 const hold = (held, message, more) =>
@@ -94,13 +95,76 @@ function createSight({
     if (isFine !== true) throw Object.assign(Error(), { code: "held_back" });
   }
   /** All words of a look, of which a View shows only some. */
-  const wordsOf = ({ title, window, page, controls, texts }) => [
+  const wordsOf = ({ title, window, page, controls, texts, others }) => [
     title,
     window.title,
     page,
     ...controls.flatMap((c) => [c.name, c.near, c.state?.value]),
     ...texts.map((t) => t.text),
+    ...others.flatMap((o) => [o.page, ...o.texts.map((t) => t.text)]),
   ];
+
+  /**
+   * An extension's own frame in a page, such as the list of a password manager below a
+   * sign-in box. The library didn't look into it, so it only has to be black.
+   */
+  const closedIn = (webAreas) =>
+    webAreas.filter((a) => a.closed === true && areas.proper(a));
+  const openIn = (webAreas) =>
+    webAreas.filter((a) => a.closed !== true).map((a) => a.url);
+
+  /**
+   * A window beside or above the one in front, as it was read, or null: then it stays
+   * black. The same rules as for the one in front, but nobody is asked about it.
+   */
+  async function readOther(w) {
+    try {
+      const options = { max: 300, budgetMs: 700, texts: true };
+      const r = await computer.read(w.pid, options);
+      const { app, controls, texts = [], web, webAreas = [] } = r;
+      const isRead =
+        r.complete === true &&
+        r.passwordActive === false &&
+        same(r.window, w) &&
+        [null, "read"].includes(web) &&
+        [...controls, ...texts].some((c) => isBelow(c, w.y + TITLE));
+      if (!isRead || permission(app) === "no") return null;
+      if (isManager(app) || isClipboardTool(app)) return null;
+      if (controls.some(isPassword)) return null;
+      const page = isBrowser(app)
+        ? (await computer.page.address(app.pid))?.url
+        : null;
+      if (isBrowser(app) && !page && !r.window.modal) return null;
+      if ([page, ...openIn(webAreas)].some((a) => a && isPrivatePage(a)))
+        return null;
+      const closed = closedIn(webAreas);
+      return {
+        w,
+        app,
+        controls,
+        texts,
+        closed,
+        page: page && cleanAddress(page),
+      };
+    } catch {
+      return null;
+    }
+  }
+  /** Those that one can see, with the parts of them that look out. */
+  async function readOthers(candidates, windows) {
+    const pids = new Set();
+    const shown = candidates.flatMap((w) => {
+      const over = windows.slice(0, windows.indexOf(w));
+      const parts = over
+        .reduce((all, o) => all.flatMap((p) => areas.without(p, o)), [w])
+        .filter((p) => p.w >= LITTLE && p.h >= LITTLE);
+      if (!parts.length || pids.has(w.pid) || pids.size >= OTHERS) return [];
+      pids.add(w.pid);
+      return [{ w, parts }];
+    });
+    const read = await Promise.all(shown.map(({ w }) => readOther(w)));
+    return read.flatMap((r, i) => (r ? [{ ...r, parts: shown[i].parts }] : []));
+  }
 
   /** Front to back. The Dock always has a see-through one over the whole screen. */
   const listWindows = async (all) =>
@@ -150,10 +214,13 @@ function createSight({
     }
   }
 
-  /** What is in the window in front, or in the one of this app. Stays on this computer. */
-  async function look(pid) {
-    const all = await computer.windows.list();
-    const windows = await listWindows(all);
+  /**
+   * What is in the window in front, or in the one of this app. Stays on this computer.
+   * all: also in the other windows that one can see.
+   */
+  async function look(pid, all = false) {
+    const list = await computer.windows.list();
+    const windows = await listWindows(list);
     let seen = await readWindow(pid, windows);
     const isAway = !windows.some((w) => w.pid === seen.app.pid);
     // It says what is in a window that lies in the Dock or on another desktop.
@@ -165,7 +232,7 @@ function createSight({
     const browser = isBrowser(app) && !isDesktop;
     const address = browser && (await computer.page.address(app.pid))?.url;
     // Every web page in it, in whatever app: a frame can hold a password manager.
-    const frames = (seen.webAreas ?? []).map((a) => a.url);
+    const frames = openIn(seen.webAreas ?? []);
     if ([address, ...frames].some((a) => a && isPrivatePage(a)))
       throw hold("private", secret);
     const page = address ? cleanAddress(address) : null;
@@ -174,12 +241,14 @@ function createSight({
     const [x, y, w, h] = place(window);
     const area = { x, y, w, h };
     const display = displays().find((d) => areas.has(d, areas.middle(area)));
-    // Of two that look the same the lower one, so that the other lies over it.
-    const at = windows.findLastIndex((w) =>
+    // Of two that look the same the one with this title, else the upper one. The app in
+    // front has the window it works in on top.
+    const isIt = (w) =>
       window.id == null
         ? w.pid === app.pid && same(w, window)
-        : w.id === window.id,
-    );
+        : w.id === window.id;
+    const named = windows.findIndex((w) => isIt(w) && w.title === window.title);
+    const at = named < 0 ? windows.findIndex(isIt) : named;
     const above = windows
       .slice(0, Math.max(0, at))
       .filter((w) => areas.touches(w, area));
@@ -187,14 +256,33 @@ function createSight({
       w.dock ||
       (w.layer >= BAR && w.y <= display.y + 2 && w.h <= 50) ||
       (w.layer === OPEN_MENU && w.pid === app.pid);
-    // Of a window behind this one a part may look out.
+    // Of a window behind another a part may look out.
+    const others =
+      all && display
+        ? await readOthers(
+            windows.filter(
+              (w) => !isShown(w) && w.layer < BAR && w.pid !== app.pid,
+            ),
+            windows,
+          )
+        : [];
+    const isRead = (w) => others.some((o) => o.w === w);
     const hidden = display
       ? windows.flatMap((w, i) => {
-          if (isShown(w) || (i === at && !isDesktop)) return [];
-          return i < at || isDesktop ? [w] : areas.without(w, area);
+          if (isShown(w) || isRead(w) || (i === at && !isDesktop)) return [];
+          // Not where one that was read lies over it.
+          const over = windows.slice(0, i).filter(isRead);
+          return [...over, ...(i < at || isDesktop ? [] : [area])].reduce(
+            (parts, o) => parts.flatMap((p) => areas.without(p, o)),
+            [w],
+          );
         })
       : above;
-    const black = [...hidden, ...passwords].map(({ x, y, w, h }) => {
+    const addOns = [
+      ...closedIn(seen.webAreas ?? []),
+      ...others.flatMap((o) => o.closed),
+    ];
+    const black = [...hidden, ...passwords, ...addOns].map(({ x, y, w, h }) => {
       return { x, y, w, h };
     });
     return {
@@ -212,25 +300,39 @@ function createSight({
       // of it, and so out of the picture. Its items are still in the list, because the
       // picture may not show what lies there. So are controls under a window of the
       // same app, which can be its open dialog.
-      controls: controls.flatMap((c) => {
-        if (!areas.proper(c)) return [];
-        if (c.role === "menu item") return [c];
-        const part = areas.partIn(c, area);
-        const other = above.filter((w) => w.pid !== app.pid);
-        return part && !other.some((w) => areas.has(w, areas.middle(part)))
-          ? [{ ...c, ...part }]
-          : [];
-      }),
+      controls: [
+        ...controls.flatMap((c) => {
+          if (!areas.proper(c)) return [];
+          if (c.role === "menu item") return [c];
+          const part = areas.partIn(c, area);
+          const other = above.filter((w) => w.pid !== app.pid);
+          return part && !other.some((w) => areas.has(w, areas.middle(part)))
+            ? [{ ...c, ...part }]
+            : [];
+        }),
+        // `pid` tells them apart, and `near` whose they are.
+        ...others.flatMap((o) =>
+          o.controls
+            .filter((c) => areas.proper(c) && c.name)
+            .filter((c) => o.parts.some((p) => areas.has(p, areas.middle(c))))
+            .map((c) => ({
+              ...c,
+              pid: o.app.pid,
+              near: [c.near, o.app.name].filter(Boolean).join(", "),
+            })),
+        ),
+      ],
+      others,
       texts,
       area,
       display,
-      dock: all.find((w) => w.dock)?.pid,
+      dock: list.find((w) => w.dock)?.pid,
       above: isDesktop ? [] : above,
       isDesktop,
       black,
       passwords,
       found: at >= 0 || isDesktop,
-      covered: above.some((w) => areas.holds(w, window)),
+      covered: above.some((w) => !isRead(w) && areas.holds(w, window)),
       // Where everything is. The same before and after a picture, or the picture doesn't count.
       print: JSON.stringify([
         app.pid,
@@ -243,6 +345,7 @@ function createSight({
         black.map(place),
         controls.map((c) => [c.ref, c.role, ...place(c)]),
         texts.map(({ x, y }) => [x, y]),
+        others.flatMap((o) => o.controls.map((c) => [c.ref, ...place(c)])),
       ]),
       // And what it says. A clock may tick during a picture, so this counts only later.
       said: JSON.stringify([
@@ -341,7 +444,7 @@ function createSight({
   /** A checked look with its picture. Throws if there can't be one. */
   async function picture() {
     const from = Date.now();
-    let before = await look();
+    let before = await look(undefined, true);
     for (let left = TRIES - 1; left >= 0; left--) {
       try {
         check(before);
@@ -349,7 +452,7 @@ function createSight({
         // A page or an app that is just opening looks the same.
         if (!left) throw error;
         await pause(settleMs);
-        before = await look();
+        before = await look(undefined, true);
         continue;
       }
       const shot = await shoot(before);
@@ -357,7 +460,7 @@ function createSight({
       // Apps report a change a little after they show it. What appears and is gone
       // again within this moment, with nothing else moving, stays unnoticed.
       await pause(settleMs);
-      const after = await look();
+      const after = await look(undefined, true);
       if (after.print === before.print) {
         const dock = await inDock(after).catch(() => []);
         after.controls = [...after.controls, ...dock];

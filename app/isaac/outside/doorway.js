@@ -5,12 +5,13 @@ const { serve } = require("./door");
 
 /**
  * createDoorway({ open, personal, computer, tasks, gate, started })
- * open({ onCall }) opens the computer's door and gives what closes it.
+ * open({ onCall, onOwn }) opens the computer's door and gives what closes it.
  */
 function createDoorway({ open, personal, ...parts }) {
   let current = null; // the door that is open or about to be: { isOver, close }
   let isBroken = false;
   let isQuitting = false;
+  const listeners = new Set(); // for what Isaac started itself
   // One after another: a door that closes late would take the next one with it.
   let line = Promise.resolve();
 
@@ -25,6 +26,7 @@ function createDoorway({ open, personal, ...parts }) {
     try {
       const shut = await open({
         onCall: (connection) => serve(connection, outside),
+        onOwn: (args) => listeners.forEach((listener) => listener(args)),
       });
       door.close = () => {
         shut();
@@ -60,6 +62,11 @@ function createDoorway({ open, personal, ...parts }) {
     async state() {
       await line;
       return !current ? "off" : isBroken ? "broken" : "open";
+    },
+    /** listener(args): Isaac itself started what called just now. It was refused. */
+    onOwn(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
     close() {
       isQuitting = true;

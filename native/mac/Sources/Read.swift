@@ -142,6 +142,8 @@ enum Reader {
         if names.contains("Electron Framework.framework") { return .electron }
         return names.contains { $0.hasSuffix(".framework") && FileManager.default.fileExists(atPath: folder.appendingPathComponent("\($0)/Resources/icudtl.dat").path) } ? .chromium : .native
     }
+    /// An extension's own page. Many put one into every web page, such as the list of a password manager, so it is never looked into.
+    static func isAddOn(_ url: String?) -> Bool { url?.range(of: "^[a-z-]+-extension:", options: [.regularExpression, .caseInsensitive]) != nil }
     static func webArea(_ root: AXUIElement, max: Int = 1500) -> AXUIElement? {
         var q = [root], i = 0; let end = ticks() + 0.4
         while i < q.count, i < max, ticks() < end {
@@ -176,7 +178,7 @@ enum Reader {
 
     private struct Found { var info: Info, ref: String, element: AXUIElement, row: String? = nil, filled: Bool? = nil, value: String? = nil, near: String? = nil, beside: String? = nil, covered: Bool? = nil, web = false, id: String? = nil }
     private struct Words { let text: String, frame: CGRect }
-    private struct Page { let url: String?, frame: CGRect, empty: Bool }
+    private struct Page { let url: String?, frame: CGRect, empty: Bool, closed: Bool }
     /// Lies outside the window, but something in it can reach back.
     private struct Outside { let element: AXUIElement, info: Info, row: (element: AXUIElement, name: String)?, web: Bool }
     private final class Walk {
@@ -227,7 +229,7 @@ enum Reader {
             "controls": walk.found.map { json($0, enter) }, "complete": walk.full && walk.missed == nil, "elements": walk.seen, "ms": Int((ticks() - t0) * 1000), "waited": waited,
         ]
         let state = web(walk)
-        out["web"] = state as Any? ?? NSNull(); out["webAreas"] = walk.pages.map { box($0.frame).merging(["url": $0.url as Any? ?? NSNull(), "empty": $0.empty]) { $1 } }
+        out["web"] = state as Any? ?? NSNull(); out["webAreas"] = walk.pages.map { box($0.frame).merging(["url": $0.url as Any? ?? NSNull(), "empty": $0.empty, "closed": $0.closed]) { $1 } }
         out["passwordActive"] = passwordActive(pid, unread: state == "empty") as Any? ?? NSNull()
         if let why = walk.why ?? walk.missed { out["why"] = why }
         if wantTexts { out["texts"] = walk.words.map { box($0.frame).merging(["text": $0.text]) { $1 } } }
@@ -262,7 +264,11 @@ enum Reader {
         if i.error != .success { k.missed = k.missed ?? "gone"; return }
         if skipped.contains(i.ax) { return }
         if i.isUnread(web: web) { k.missed = k.missed ?? "gone" }
-        if i.ax == "AXWebArea" { k.pages.append(Page(url: AX.string(e, kAXURLAttribute), frame: i.frame, empty: i.children.isEmpty)) }
+        if i.ax == "AXWebArea" {
+            let url = AX.string(e, kAXURLAttribute), isAddOn = Reader.isAddOn(url) && AX.frame(e) != nil       // it must be known what to make black
+            k.pages.append(Page(url: url, frame: i.frame, empty: !isAddOn && i.children.isEmpty, closed: isAddOn))
+            if isAddOn { return }
+        }
         let sized = i.frame.width >= 1 && i.frame.height >= 1
         let web = web || i.ax == "AXWebArea"
         if sized, !menu, !i.frame.intersects(k.view) {

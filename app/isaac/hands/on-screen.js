@@ -26,13 +26,17 @@ function createOnScreen({
   eyes,
   judge,
   isSameText: isSame = isSameText,
+  longest = 30_000, // for one scroll to the end
 }) {
   const { dropIn, look, readApp, pageOf, textOf } = facts;
 
-  /** Did anything change that one could see? Looks for about a second. pid: not in the app in front. */
-  async function changed(before, pid) {
-    const until = Date.now() + 2500; // a slow app takes long for each look
-    for (let i = 0; i < 6 && Date.now() < until; i++) {
+  /**
+   * Did anything change that one could see? pid: not in the app in front. Of a step
+   * that can be taken back the next look shows it anyway, so that takes half a second.
+   */
+  async function changed(before, pid, lasting = true) {
+    const until = Date.now() + (lasting ? 2500 : 600); // a slow app takes long for each look
+    for (let i = 0; i < (lasting ? 6 : 3) && Date.now() < until; i++) {
       await later(i ? 200 : 60);
       const [now, page] = await Promise.all([
         readApp(pid).catch(() => null),
@@ -46,7 +50,7 @@ function createOnScreen({
   // back, no visible change means that nobody knows.
   async function check(result, seen, lasting, pid) {
     if (result.status === "unsure") return result;
-    if (await changed(seen, pid))
+    if (await changed(seen, pid, !!lasting))
       return {
         ...result,
         status: "done",
@@ -103,6 +107,44 @@ function createOnScreen({
       kinds: [],
       again: true,
       act: ({ touch }) => touch("scrollIntoView", ref),
+    };
+  }
+
+  /** What is there now, or null if it stands still. A clock or a new line is no scrolling. */
+  async function moved(before, pid) {
+    const all = ({ controls, texts = [] }) =>
+      [...controls, ...texts].map((c) => `${c.name ?? c.text} ${c.x} ${c.y}`);
+    const old = new Set(all(before));
+    for (let i = 0; i < 3; i++) {
+      await later(i ? 300 : 80);
+      const now = await readApp(pid);
+      const same = all(now).filter((c) => old.has(c)).length;
+      if (same < 0.8 * Math.max(old.size, all(now).length)) return now;
+    }
+    return null;
+  }
+  /** A long chat loads more whenever it is at its end, so only the screen tells when it's over. */
+  async function scrollToEnd(ctx) {
+    const seen = await seeing(ctx);
+    const at = seen.place ?? middle(seen.window);
+    const down = ctx.input.to === "top" ? -100 : 100;
+    return {
+      kinds: [],
+      seen,
+      act: async ({ touch }) => {
+        const step = { kind: "scroll", app: seen.app.pid, ...at, down };
+        const until = Date.now() + longest;
+        let before = seen.raw;
+        let result;
+        while (Date.now() < until) {
+          for (let i = 0; i < 3; i++) result = await touch("pointer", step);
+          if (result.status !== "done") return result;
+          const now = await moved(before, seen.app.pid);
+          if (!now) return result;
+          before = now;
+        }
+        return { ...result, message: `Not at the ${ctx.input.to} yet.` };
+      },
     };
   }
 
@@ -314,11 +356,16 @@ function createOnScreen({
     },
     {
       name: "scroll",
-      description: `Scroll by lines with down or right, less than 0 is up or left. Without a target it scrolls the window. With a target alone it scrolls there, also if that is out of view. ${aim}`,
-      input: { down: number(-100, 100), right: number(-100, 100) },
+      description: `Scroll by lines with down or right, less than 0 is up or left. All the way, also in a long chat: to. Without a target it scrolls the window. With a target alone it scrolls there, also if that is out of view. ${aim}`,
+      input: {
+        down: number(-100, 100),
+        right: number(-100, 100),
+        to: { ...text, enum: ["top", "bottom"] },
+      },
       risk: 0,
       lock: "screen",
       async plan(ctx) {
+        if (ctx.input.to) return scrollToEnd(ctx);
         const down = wholeLines(ctx.input.down ?? 0);
         const right = wholeLines(ctx.input.right ?? 0);
         if (!down && !right) return scrollTo(ctx);

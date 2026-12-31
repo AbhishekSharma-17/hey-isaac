@@ -10,7 +10,7 @@ const { holdsKey } = require("./steps");
 const limit = /\b(?:but|don[’']?t|do not|not|without)\b/i;
 const limitInAnswer = /\b(?:but|don[’']?t|do not)\b/i;
 
-/** createStarts({ brains, tr }) -> { begin(recording, values?), fromWords(text, recordings, playbooks) } */
+/** createStarts({ brains, tr }) -> { begin(recording, values?), fromWords(text, recordings, playbooks, activeId) } */
 function createStarts({ brains, tr }) {
   const matcher = createMatcher({ brains });
   const listed = (list, last) =>
@@ -96,15 +96,22 @@ function createStarts({ brains, tr }) {
   }
 
   /** null: these words mean no recording. Without playbookId it isn't known yet which. */
-  async function fromWords(text, recordings, playbooks) {
+  async function fromWords(text, recordings, playbooks, activeId) {
     const found = await matcher.which(text, recordings, playbooks);
     if (!found) return null;
     // Before any question, or the request with the key in it would stay (REC-3).
     if (holdsKey(text)) return refused(found.recording ?? found.several[0]);
     if (!found.several) return chosen(found);
     const { several, rest } = found;
-    const bookOf = (r) => playbooks.find((b) => b.id === r.playbookId)?.name;
     const isTwin = new Set(several.map((r) => bare(r.name))).size === 1;
+    // The one of the open playbook goes first, then the one for everywhere.
+    const near =
+      isTwin &&
+      [activeId, "general"]
+        .map((id) => several.find((r) => r.playbookId === id))
+        .find(Boolean);
+    if (near) return chosen({ recording: near, rest });
+    const bookOf = (r) => playbooks.find((b) => b.id === r.playbookId)?.name;
     const question = isTwin
       ? tr("“{name}” is in more than one playbook. Which one: {list}?", {
           name: several[0].name,

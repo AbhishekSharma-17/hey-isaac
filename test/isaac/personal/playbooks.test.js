@@ -338,6 +338,15 @@ test("MEM-9 the history holds date, length, result and cost, but no words", asyn
   assert.doesNotMatch(everythingIn(folder), /plumber/);
 });
 
+test("MEM-9 the history knows which recording it was, for “last run”", async (t) => {
+  const { tasks, set, saved, again } = start(t);
+  tasks.next("trail", { answer: { replay: { recording: "r-0000000a" } } });
+  for (const state of ["running", "done"]) set([task({ state })]);
+  await new Promise(setImmediate);
+  for (const { library } of [saved, again().saved])
+    assert.equal(library.runs("general")[0].recording, "r-0000000a");
+});
+
 test("MEM-9 words are kept 30 days at most, and an unknown price is never $0", async (t) => {
   const { personal, set, pass, saved, again } = start(t, {
     cost: () => {

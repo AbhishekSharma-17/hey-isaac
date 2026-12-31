@@ -101,7 +101,7 @@ const later = [
   //   It only looks and never makes macOS ask for something
   "logins.state",
   // page() -> { pageId, windowId, site: "https://…", asks: "username"|"password"|"both" }
-  //   or { refused: "no_box"|"cannot_check"|"not_secure"|"in_a_frame" }. pageId is another
+  //   or { refused: "no_browser"|"no_box"|"cannot_check"|"not_secure"|"in_a_frame", site? }. pageId is another
   //   one for another browser, window, tab, document or navigation, and windowId for
   //   another browser or window. Nothing can be read from either
   "logins.page",
@@ -110,11 +110,13 @@ const later = [
   // matches(pageId) -> [{ id, label, protected, voice }], only while open. voice: true if
   // the user allows a spoken yes for it, and false for “click only”
   "logins.matches",
-  // fill({ pageId, id, press }) -> a LoginResult or "next_page". After releaseAll it
+  // fill({ pageId, id, press }) -> { result: a LoginResult or "next_page", why?: a code }. After releaseAll it
   // empties the box and fails with "stopped", or with "not_emptied" if it couldn't
   "logins.fill",
   "logins.lock", // also ends a fill that still runs, like releaseAll
-  "logins.window", // window("add"|"list"|"setup"|"move") answers when it is closed
+  // window("add"|"list"|"setup"|"move", { site?, name? }) answers when it is closed.
+  // site and name stand in the window for "add" already, and it answers { saved }
+  "logins.window",
   // mayLeave({ app: pid or null, at, texts: [text], picture? }) -> true or false. Only
   // true lets it out. False if the password of a fill in this app is in it, and for
   // all that was read there (at, like Date.now()) in the 2 minutes after a fill if it

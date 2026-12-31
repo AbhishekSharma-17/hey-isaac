@@ -121,7 +121,7 @@ nav {
 .page > header,
 .page > main {
   padding-inline: max(24px, 50% - 332px);
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
 }
 .page > header {
@@ -210,6 +210,38 @@ nav {
   .page > main {
     padding-inline: 16px;
   }
+}
+
+/* Recordings: where one belongs and its buttons stand below it */
+.box .rec {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-block: 10px;
+}
+.box .rec > * {
+  flex: 1 0 100%;
+  max-width: 100%;
+}
+.place {
+  align-items: center;
+  color: var(--color-text-2);
+  display: flex;
+  font-size: var(--size-caption);
+  gap: 8px;
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.place .popup {
+  min-width: 0;
+}
+dialog > .place {
+  padding-block: 12px;
+}
+.rec .popup {
+  max-width: 220px;
+}
+.rec .pick {
+  height: 24px;
 }
 
 /* Playbooks */
@@ -484,13 +516,21 @@ td.failed {
   opacity: 1;
   width: 34px;
 }
+.look .r {
+  max-width: none;
+}
 @media (max-width: 760px) {
   .look {
     flex-direction: column;
   }
   .look .r {
     margin: 0;
-    max-width: none;
     padding: 4px 0 6px 2px;
+  }
+  .page .ln:has(.seg) {
+    flex-wrap: wrap;
+  }
+  .page .ln:has(.seg) .r {
+    max-width: none;
   }
 }

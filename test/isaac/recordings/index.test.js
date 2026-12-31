@@ -161,15 +161,58 @@ test("REC-9 small words at the end are no value, and a limit is asked about", as
 test("REC-9 the same name in two playbooks means a question that names the playbooks", async (t) => {
   const s = together(t, { controls: screen });
   const { id } = await s.book({ name: "Bills" });
-  await s.personal.saveRecording(plain({ name: "Invoice." }));
+  const { id: work } = await s.book({ name: "Work" });
+  await s.personal.saveRecording(plain({ name: "Invoice.", playbookId: work }));
   await s.personal.saveRecording(invoice({ id: "r-0000000b", playbookId: id }));
   await s.type("run Invoice for March");
   await until(waits(s));
   assert.match(notice(s), /more than one playbook/);
-  assert.match(notice(s), /“General” or “Bills”/);
+  assert.match(notice(s), /“Bills” or “Work”/);
   await s.type("the one in Bills");
   await until(isOver(s));
   assert.deepEqual(s.pressed, ["Month: March", "Create"]);
+});
+
+test("REC-9 of two with one name the open playbook’s goes first, then the one for everywhere", async (t) => {
+  const s = together(t, { controls: screen });
+  const { id } = await s.book({ name: "Bills" });
+  await s.personal.saveRecording(plain({ name: "Invoice." }));
+  await s.personal.saveRecording(invoice({ id: "r-0000000b", playbookId: id }));
+  const replayed = async () => {
+    await s.type("run Invoice");
+    await until(() => s.task());
+    const task = s.task();
+    return s.w.tasks.trail(task.id).replay?.recording ?? task;
+  };
+  const place = async () => {
+    const start = await s.recordings.ready("run Invoice for March");
+    return start.playbookId;
+  };
+  assert.equal(await place(), "general");
+  await s.personal.open(id);
+  assert.equal(await place(), id);
+  // A moved one is found where it is now.
+  await s.personal.removeRecording(
+    plain().id,
+    (await s.personal.removeRecording(plain().id)).loss.lossId,
+  );
+  await s.recordings.move("r-0000000b", "general");
+  assert.equal(await place(), "general");
+  assert.equal(await replayed(), "r-0000000b");
+});
+
+test("REC-6 one that is open to be changed moves too, and Save leaves it there", async (t) => {
+  const s = together(t, { controls: screen });
+  const { id } = await s.book({ name: "Bills" });
+  await s.personal.saveRecording(invoice());
+  await s.recordings.edit(invoice().id);
+  assert.deepEqual(await s.recordings.move(invoice().id, id), { ok: true });
+  const { name, purpose, steps } = s.recordings.state().draft;
+  assert.ok((await s.recordings.save({ name, purpose, steps })).ok);
+  assert.deepEqual(
+    s.personal.recordings().map((r) => r.playbookId),
+    [id],
+  );
 });
 
 test("REC-3 a key for a gap is refused before the first step, and no AI ever sees it", async (t) => {

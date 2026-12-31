@@ -96,7 +96,7 @@ final class SignIn {
     static let shared = SignIn()
     static let minutes = 2.0
     /// Why a page can't be filled. The words are those of `page()`.
-    enum No: String, Error { case noBox = "no_box", cannotCheck = "cannot_check", notSecure = "not_secure", inAFrame = "in_a_frame" }
+    enum No: String, Error { case noBrowser = "no_browser", noBox = "no_box", cannotCheck = "cannot_check", notSecure = "not_secure", inAFrame = "in_a_frame" }
     struct Page { let pid: pid_t, way: Browsers.Way, window: AXUIElement, area: AXUIElement, address: String, site: String, username: AXUIElement?, password: AXUIElement?; var id = "", windowId = "" }
 
     /// The browser the user looks at. Isaac's own windows and those of macOS that ask for a finger don't count. Checks put another one here.
@@ -126,7 +126,7 @@ final class SignIn {
             let (v, err) = AX.many(e, [kAXRoleAttribute, kAXSubroleAttribute, kAXChildrenAttribute])
             if err == .cannotComplete || AX.failed(v[1]) || AX.failed(v[2]) { whole = false; return }
             guard err == .success, let role = AX.string(v[0]) else { return }
-            if Reader.skipped.contains(role) { return }
+            if Reader.skipped.contains(role) || role == "AXWebArea" && Reader.isAddOn(AX.string(e, kAXURLAttribute)) { return }
             let area = role == "AXWebArea" ? e : area
             if let area, Info.textRoles.contains(role) || AX.string(v[1]) == "AXSecureTextField" {
                 let i = Info.read(e), id = AX.string(e, "AXDOMIdentifier") ?? ""
@@ -162,7 +162,7 @@ final class SignIn {
     /// Looks at the page anew, each time.
     func look(_ call: Call) throws -> Page {
         try AX.trusted()
-        guard let pid = looksAt(), let way = Browsers.way(pid) else { throw No.noBox }
+        guard let pid = looksAt(), let way = Browsers.way(pid) else { throw No.noBrowser }
         let isNew = Reader.wake(pid, call, limit: 2)
         guard let window = try? Reader.window(pid), let frame = AX.frame(window) else { throw No.cannotCheck }
         // The window that has the cursor must be the one that lies on top.
@@ -210,7 +210,11 @@ final class SignIn {
         do {
             let p = try look(call)
             return ["pageId": p.id, "windowId": p.windowId, "site": p.site, "asks": p.password == nil ? "username" : p.username == nil ? "password" : "both"]
-        } catch let no as No { return ["refused": no.rawValue] }
+        } catch let no as No {
+            // The address of the page in front all the same, so that a login for it can be saved.
+            guard let pid = looksAt(), Browsers.way(pid) != nil, let window = try? Reader.window(pid), let area = Reader.webArea(window), let site = AX.string(area, kAXURLAttribute).flatMap(SignIn.site) else { return ["refused": no.rawValue] }
+            return ["refused": no.rawValue, "site": site]
+        }
     }
     func unlock(_ call: Call, _ vault: Vault) throws -> J {
         let id = try call.p.string("pageId"), where_ = try id.map { SignIn.host(try same(call, $0).site) }
@@ -224,7 +228,7 @@ final class SignIn {
     }
     func matches(_ call: Call, _ vault: Vault) throws -> J {
         let p = try same(call, try call.p.need(try call.p.string("pageId"), "pageId")), all = try vault.read()
-        return ["matches": all.logins.filter { $0.sites.contains(p.site) }.map { ["id": $0.id, "label": $0.label, "protected": $0.protected, "voice": all.settings.approve == "click_or_name"] as J }]
+        return ["matches": all.logins.filter { VaultRules.fits($0, p.site) }.map { ["id": $0.id, "label": $0.label, "protected": $0.protected, "voice": all.settings.approve == "click_or_name"] as J }]
     }
 
     /// One page: writes, compares, and presses Return once.
@@ -234,10 +238,11 @@ final class SignIn {
         let since = vault.locks, id = try call.p.need(try call.p.string("pageId"), "pageId"), wanted = try call.p.need(try call.p.string("id"), "id"), press = try call.p.bool("press") ?? false
         /// Before every single thing that is done.
         func mayGo() throws { try call.mayAct(); if vault.locks != since { throw Fault("locked", "locked") } }
-        func end(_ r: String) -> J { ["result": r] }
+        /// why: a word for the log, so that somebody can find out later what was in the way.
+        func end(_ r: String, _ why: String? = nil) -> J { why.map { ["result": r, "why": $0] } ?? ["result": r] }
         var page = try same(call, id)
         let all = try vault.read()
-        guard let login = all.logins.first(where: { $0.id == wanted && $0.sites.contains(page.site) }) else { return end("wrong_site") }
+        guard let login = all.logins.first(where: { $0.id == wanted && VaultRules.fits($0, page.site) }) else { return end("wrong_site") }
         if login.protected || all.settings.approve == "touch_id", page.password != nil {
             switch vault.prove("fill in “\(login.label)” on \(SignIn.host(page.site))", until: min(call.deadline - 12, ticks() + 40)) {
             case .open: page = try same(call, id)
@@ -250,25 +255,28 @@ final class SignIn {
         if let box = page.username {
             let now = AX.string(box, kAXValueAttribute) ?? ""
             if now != login.username {
-                guard now.isEmpty, try isFree(box, page) else { return end("needs_user") }
-                do { guard try put(login.username, box, page, mayGo, secret: false) else { try? empty(box, page); return end("needs_user") } } catch { try? empty(box, page); throw error }
+                guard try isFree(box, page) else { return end("needs_user", "name_box_covered") }
+                // What the browser put in by itself. The user has just chosen this login.
+                if !now.isEmpty { try empty(box, page) }
+                do { guard try put(login.username, box, page, mayGo, secret: false) else { try? empty(box, page); return end("needs_user", "name_not_in") } } catch { try? empty(box, page); throw error }
             }
             if page.password == nil {
-                guard press else { return end("needs_user") }
-                return try enter(box, page, mayGo) ? end("next_page") : end("needs_user")
+                guard press else { return end("needs_user", "no_password_box") }
+                return try enter(box, page, mayGo) ? end("next_page") : end("needs_user", "no_return")
             }
         }
         // The page may do something once the username is in it, such as another address or another box.
-        guard let box = page.password, let again = try? look(call), let there = again.password, CFEqual(there, box), again.site == page.site, CFEqual(again.area, page.area) else { return end("needs_user") }
-        guard SignIn.count(box) == 0, try isFree(box, page) else { return end("needs_user") }
+        guard let box = page.password, let again = try? look(call), let there = again.password, CFEqual(there, box), again.site == page.site, CFEqual(again.area, page.area) else { return end("needs_user", "page_changed") }
+        guard try isFree(box, page), let filled = SignIn.count(box) else { return end("needs_user", "password_box_covered") }
         try mayGo()
+        if filled > 0 { try empty(box, page); try mayGo() }
         let kept = Kept(login.password, box, page); lock.lock(); fills.append(kept); lock.unlock()       // before the first letter, so that nothing can slip out
         // A lock just before that line didn't see it. Nothing was typed yet.
         if vault.locks != since { lock.lock(); kept.secret = nil; fills.removeAll { $0 === kept }; lock.unlock(); throw Fault("locked", "locked") }
         defer { kept.start() }                    // also after a no, because a page can have copied what was in the box for a moment
-        do { guard try put(login.password, box, page, mayGo, secret: true) else { try empty(box, page); return end("needs_user") } } catch { try empty(box, page); throw error }
+        do { guard try put(login.password, box, page, mayGo, secret: true) else { try empty(box, page); return end("needs_user", "password_not_in") } } catch { try empty(box, page); throw error }
         if press {
-            do { guard try enter(box, page, mayGo) else { try empty(box, page); return end("needs_user") } } catch { try empty(box, page); throw error }
+            do { guard try enter(box, page, mayGo) else { try empty(box, page); return end("needs_user", "no_return") } } catch { try empty(box, page); throw error }
         }
         return end("filled")
     }
@@ -285,7 +293,13 @@ final class SignIn {
         let i = Info.read(e)
         guard i.error == .success, let frame = AX.frame(p.window), SignIn.isVisible(i, in: frame), let h = try? SignIn.home(e, p.window), h.site == p.site, h.address == p.address else { return false }
         let middle = CGPoint(x: i.frame.midX, y: i.frame.midY)
-        return AX.isCovered(e, at: middle, p.pid) == false && isFront(p.pid) && isOnTop(middle, p.pid)
+        return (AX.isCovered(e, at: middle, p.pid) == false || SignIn.isUnderAddOn(middle, p.pid)) && isFront(p.pid) && isOnTop(middle, p.pid)
+    }
+    /// The list of another password manager opens below the box it belongs to, and so over the next one. An extension can read the page anyway, so it is no trap.
+    private static func isUnderAddOn(_ at: CGPoint, _ pid: pid_t) -> Bool {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AX.app(pid), Float(at.x), Float(at.y), &hit) == .success, let hit else { return false }
+        return areas(around: hit).contains { Reader.isAddOn(AX.string($0, kAXURLAttribute)) }
     }
     private func focus(_ e: AXUIElement, _ p: Page) -> Bool {
         AXUIElementSetAttributeValue(e, kAXFocusedAttribute as CFString, kCFBooleanTrue)

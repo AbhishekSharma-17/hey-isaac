@@ -27,10 +27,10 @@ const tests = {
     assert.equal(world.personal.get("passwords"), true);
     assert.doesNotMatch(await page.text(), /Add a login/);
     await page.click("Set up…");
-    await page.sees("Add a login…");
-    await page.click("Add a login…");
+    await page.sees("Add a login");
+    await page.click("Add a login");
     await page.until(`!document.querySelector("[aria-busy]")`);
-    await page.click("Show and change…");
+    await page.click("Show all your logins");
     await page.until(`!document.querySelector("[aria-busy]")`);
     assert.deepEqual(opened(), ["setup", "add", "list"]);
     await page.click("Lock now");
@@ -74,7 +74,7 @@ const tests = {
       [
         { ...own, ways: ["password"] },
         "Your master password opens them",
-        "Add a login…",
+        "Add a login",
       ],
       [{ ...own, keychain: "works" }, "In Isaac’s own store", "Move…"],
       [keychain, "In your Mac’s Keychain", "Move…"],

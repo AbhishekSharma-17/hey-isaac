@@ -1,16 +1,31 @@
-// How Isaac hears. speechTable() is in the setup too.
-const sizes = () => [
-  {
-    value: "light",
-    title: tr("Light"),
-    detail: tr("Least memory and battery."),
-  },
-  {
-    value: "standard",
-    title: tr("Standard"),
-    detail: tr("The best speech model for your languages."),
-  },
-];
+// How Isaac hears. speechTable() and memoryGroup() are in the setup too.
+/** Choosing "light" ends Nemotron once (ear/index.js). Nothing else reads this setting. */
+const memoryGroup = (size, choose, suggested) =>
+  group(
+    tr("Computer memory"),
+    tr(
+      "This is only about Nemotron, the larger speech model on this computer. Whisper base is small.",
+    ),
+    choices(
+      tr("Computer memory"),
+      [
+        {
+          value: "light",
+          title: tr("Save memory"),
+          detail: tr(
+            "Closes Nemotron now, which frees about 320 MB. It opens again when you next speak.",
+          ),
+        },
+        {
+          value: "standard",
+          title: tr("Keep Nemotron open"),
+          detail: tr("It is ready at once whenever you speak."),
+        },
+      ].map((s) => ({ ...s, badge: s.value === suggested && tr("Suggested") })),
+      size,
+      choose,
+    ),
+  );
 /** The one Isaac hears with. Without the chosen one's file it's the built-in one. */
 const hearsWith = (models) => {
   const ready = models.filter((m) => m.state === "ready");
@@ -22,12 +37,15 @@ const speechBadge = (m) =>
     : m.state === "loading"
       ? tr("{n}% loaded", { n: m.percent ?? 0 })
       : m.state === "none"
-        ? tr("Not loaded")
+        ? tr("Not downloaded")
         : m.id === "whisper-base"
           ? tr("Built in")
-          : tr("Loaded");
-/** All speech models with what they can do. Only a ready one can be chosen. */
-function speechTable(models, choose) {
+          : tr("Downloaded");
+/**
+ * All speech models with what they can do. Only a ready one can be chosen.
+ * used: the id of the one in use, or null while a service hears instead.
+ */
+function speechTable(models, choose, used = hearsWith(models)?.id) {
   return choices(
     tr("Speech model"),
     models.map((m) => ({
@@ -46,7 +64,7 @@ function speechTable(models, choose) {
       badge: speechBadge(m),
       disabled: m.state !== "ready",
     })),
-    hearsWith(models)?.id,
+    used,
     choose,
   );
 }
@@ -97,6 +115,9 @@ function follow(models) {
   }, 1000);
 }
 
+const onThisComputer = () =>
+  info.platform === "darwin" ? tr("On this Mac") : tr("On this computer");
+
 async function voicePage() {
   const { size, language, whenOpened, micSharedWith } = info.settings;
   const [models, services] = await Promise.all([
@@ -106,8 +127,19 @@ async function voicePage() {
   const usable = hearsWith(models);
   follow(models);
   const { speech } = info.settings.models ?? {};
-  const hears = services.find((s) => s.id === speech?.connection)?.name;
+  const hears =
+    speech &&
+    (services.find((s) => s.id === speech.connection)?.name ??
+      speech.connection);
   const set = (key) => (value) => ask("set", key, value);
+  const places = services.filter((s) => s.ready);
+  // Whose models are shown. Looking changes nothing, and lasts until another page opens.
+  const place = "place" in current ? current.place : speech?.connection;
+  const looked = places.find((s) => s.id === place);
+  const look = async (id) => {
+    current.place = id;
+    await redraw();
+  };
 
   const spoken = h(
     "select.pick",
@@ -135,12 +167,57 @@ async function voicePage() {
       ),
     ]);
 
+  const local = () => [
+    group(
+      onThisComputer(),
+      tr(
+        "Free, works without internet, and the sound never leaves this computer.",
+      ),
+      models.length
+        ? speechTable(
+            models,
+            async (id) => {
+              await set("speechModel")(id);
+              if (speech) await saveSpeech(null);
+              else await redraw();
+            },
+            speech ? null : usable?.id,
+          )
+        : h("p.empty", null, tr("No speech model here. You can still type.")),
+      usable && h(".after", null, ...speechButtons(models)),
+    ),
+    memoryGroup(size, set("size")),
+  ];
+
   return {
     title: tr("Voice"),
     lead: hears
       ? tr("What you say goes to {name} as sound.", { name: hears })
       : tr("What you say is turned into text on this computer."),
     nodes: [
+      inUse({ speech, hears, services, usable }),
+      group(
+        tr("Choose a speech model"),
+        tr("First where it runs, then the model. The green dot is in use now."),
+        h(
+          ".cell",
+          null,
+          placeTabs(places, speech?.connection, looked?.id, look),
+        ),
+      ),
+      ...(looked ? [serviceGroup(looked, speech, Boolean(usable))] : local()),
+      moreServices(services, look, Boolean(usable)),
+      group(
+        tr("Language"),
+        null,
+        line(
+          h("label", { for: "language" }, tr("I speak")),
+          tr(
+            "With several languages, short commands can be misheard more often.",
+          ),
+          popup(spoken),
+        ),
+      ),
       group(
         tr("When Isaac opens"),
         null,
@@ -162,63 +239,6 @@ async function voicePage() {
           ],
           whenOpened,
           set("whenOpened"),
-        ),
-      ),
-      group(
-        tr("How much Isaac uses"),
-        null,
-        choices(tr("How much Isaac uses"), sizes(), size, async (value) => {
-          await set("size")(value);
-          await redraw();
-        }),
-      ),
-      speechPlace(speech, services, Boolean(usable)),
-      speech && serviceGroup(speech, services),
-      group(
-        tr("Local models"),
-        hears
-          ? tr(
-              "Isaac still uses it for “Stop”, and when {name} can’t be reached.",
-              { name: hears },
-            )
-          : tr("The sound never leaves this computer."),
-        models.length
-          ? speechTable(models, async (id) => {
-              await set("speechModel")(id);
-              await redraw();
-            })
-          : h("p.empty", null, tr("No speech model here. You can still type.")),
-        usable &&
-          h(
-            ".after",
-            null,
-            ...speechButtons(models),
-            does(
-              "sec",
-              tr("Test on this computer"),
-              async () => {
-                const { seconds, verdict } = await ask("testSpeech", usable.id);
-                notice(
-                  tr("{verdict}: {n} seconds for a short sentence.", {
-                    verdict,
-                    n: seconds,
-                  }),
-                  "ok",
-                );
-              },
-              { working: tr("Testing…") },
-            ),
-          ),
-      ),
-      group(
-        tr("Language"),
-        null,
-        line(
-          h("label", { for: "language" }, tr("I speak")),
-          tr(
-            "With several languages, short commands can be misheard more often.",
-          ),
-          popup(spoken),
         ),
       ),
       group(

@@ -82,11 +82,11 @@ function merge(steps, isFinal, plan, round) {
   };
 }
 
-/** Without that step, and nobody waits for it any more. */
-const without = (list, id) =>
+/** Without these steps, and nobody waits for them any more. */
+const without = (list, ...ids) =>
   list
-    .filter((s) => s.id !== id)
-    .map((s) => ({ ...s, needs: s.needs.filter((n) => n !== id) }));
+    .filter((s) => !ids.includes(s.id))
+    .map((s) => ({ ...s, needs: s.needs.filter((n) => !ids.includes(n)) }));
 
 /** What was not done and why, in words. Empty if all went well. */
 function undone(steps, why) {

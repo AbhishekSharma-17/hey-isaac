@@ -50,6 +50,22 @@ dialog,
 .area {
   scrollbar-width: thin;
 }
+pre.command {
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+.howto {
+  font-size: var(--size-label);
+  line-height: 1.5;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.howto li + li {
+  margin-top: 4px;
+}
+.cell > .note {
+  margin-top: 6px;
+}
 .command {
   background: var(--color-fill);
   border-radius: var(--radius-control);
@@ -151,6 +167,7 @@ main:focus-visible {
 }
 .after {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   justify-content: flex-end;
   padding-top: 10px;
@@ -185,6 +202,19 @@ main:focus-visible {
 .ln .r > svg {
   margin: 0 -4px 0 -3px;
 }
+/* What is in use, and where: the tabs above the models. */
+.used {
+  font-size: var(--size-body);
+  font-weight: 600;
+}
+.cell > .seg {
+  flex-wrap: wrap;
+  gap: 2px;
+  width: fit-content;
+}
+.seg .badge {
+  color: inherit;
+}
 .md span {
   white-space: pre-line;
 }
@@ -199,7 +229,7 @@ main:focus-visible {
 .md:disabled > i {
   opacity: 0.45;
 }
-.ln .r :is(.btn, .field, .seg button) {
+.ln .r :is(.btn:not(.pri), .field, .seg button) {
   color: var(--color-text);
 }
 
@@ -449,6 +479,14 @@ dialog ul + .note {
 .models {
   height: min(268px, 36vh);
   overflow: auto;
+}
+/* On a page it is a part of its box, and only a long list scrolls. */
+.box > .models {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  height: auto;
+  max-height: 340px;
 }
 .models > .note {
   padding: 14px 12px;

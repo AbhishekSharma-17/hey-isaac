@@ -175,6 +175,77 @@ test("the card has the checklist, what waits, who asked for it and the cost, but
   assert.deepEqual(s.view("bar").count, { done: 1, total: 2 });
 });
 
+test("ASK-6 the × of the card takes off a step or a task that is there, and nothing else", async (t) => {
+  clock(t);
+  const s = setUp({ answers: { tasks: { edit: { ok: true }, stop: true } } });
+  const all = [
+    task({ steps: steps(["Find it", "done"], ["Send it", "doing"]) }),
+    task({ id: "t2", request: "Volume down", state: "queued", lock: "none" }),
+    task({ id: "t0", request: "Old", state: "done" }),
+  ];
+  s.tasks.tell("change", all);
+  say(s, "working", "Opening Mail");
+  await pass(t);
+  s.win("bar").on.steps();
+  assert.equal(s.view("card").task, "task-1");
+  const { remove } = s.win("card").on;
+  const told = () => s.tasks.calls.filter(([name]) => name !== "on");
+  for (const wrong of [
+    undefined,
+    "task-1",
+    {},
+    { task: "nobody" },
+    { task: "t0" },
+    { task: "task-1", step: "s0" }, // it is done
+    { task: "task-1", step: "nothing" },
+    { task: "task-1", step: null },
+    { task: "t2", step: "s1" },
+  ])
+    remove(wrong);
+  await pass(t);
+  assert.deepEqual(told(), []);
+  remove({ task: "task-1", step: "s1", change: "Pay" });
+  remove({ task: "t2", by: "tool" });
+  await pass(t);
+  assert.deepEqual(told(), [
+    ["edit", "task-1", { remove: "s1" }],
+    ["stop", "button", "t2"],
+  ]);
+});
+
+test("ASK-6 a task without a checklist stands on the card in one line, and then the next one does", async (t) => {
+  clock(t);
+  const next = task({ id: "t2", request: "Volume down", state: "queued" });
+  const stop = () => {
+    s.tasks.tell("change", [
+      task({ state: "stopped" }),
+      { ...next, state: "running" },
+    ]);
+    return true;
+  };
+  const s = setUp({ answers: { tasks: { stop } } });
+  s.tasks.tell("change", [task(), next]);
+  say(s, "working", "Opening Mail");
+  await pass(t);
+  assert.equal(s.view("bar").others, 1);
+  s.win("bar").on.steps();
+  const now = () => s.view("card").steps.map((x) => x.label);
+  assert.deepEqual(now(), ["Send the June report to Priya"]);
+  s.win("card").on.remove({ task: "task-1" });
+  await pass(t);
+  assert.deepEqual(now(), ["Volume down"]);
+  // An answer to the same request says it already, one to another doesn't.
+  tell(s, "a", words(300));
+  await pass(t);
+  assert.equal(s.view("card").title, "Volume down");
+  assert.equal(s.view("card").now, null);
+  s.tasks.tell("change", [
+    { ...next, id: "t3", request: "Go", state: "running" },
+  ]);
+  await pass(t);
+  assert.equal(s.view("card").now.label, "Go");
+});
+
 test("SHW-8 the keyboard is taken only when the user asked for it", async (t) => {
   clock(t);
   const s = setUp();

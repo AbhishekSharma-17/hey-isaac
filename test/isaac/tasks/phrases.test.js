@@ -1,7 +1,7 @@
 // SPD-2: words with one clear meaning are done without a model, through the same gate.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { forGate, local } = require("../../../app/isaac/brains/rules");
+const { forGate, local, named } = require("../../../app/isaac/brains/rules");
 const { world, final, endless, until, later } = require("./setup");
 
 /** A world whose model writes down what it is asked, and the steps that happened. */
@@ -53,6 +53,110 @@ test("SPD-2 a phrase becomes a step that the gate knows", () => {
     ["set the volume to 30 percent", volume({ level: 30 })],
   ])
     assert.deepEqual(step(text), wanted, text);
+});
+
+test("SPD-2 to the top or the bottom is a scroll, because a key would only move the cursor in a chat", () => {
+  for (const [text, to] of [
+    ["Scroll to the top.", "top"],
+    ["go to the top of the chat", "top"],
+    ["scroll all the way up to the very top", "top"],
+    ["go back up to the top of this page", "top"],
+    ["scroll down to the end", "bottom"],
+  ])
+    assert.deepEqual(step(text)?.input, { to }, text);
+  assert.equal(step("go to the top of the chat and read it to me"), null);
+});
+
+test("SPD-2 a name to press or an app to open is taken from the sentence", () => {
+  for (const [text, wanted] of [
+    ["Click OK.", { press: "ok" }],
+    ["click on the OK button on the pop-up", { press: "ok" }],
+    ["press Allow in that dialog", { press: "allow" }],
+    ["Hey Isaac, please click the Don't Save button", { press: "don't save" }],
+    ["open WhatsApp", { open: "whatsapp" }],
+    ["Close Dia", { quit: "dia" }],
+    ["Okay, open Notes and write a list", { open: "notes", goesOn: true }],
+    ["Save this in the vault.", { save: true }],
+    ["Okay, save this password", { save: true }],
+    ["For this website, save the credentials in the vault", { save: true }],
+    ["save the login for this site in my vault", { save: true }],
+    ["save this", null],
+    ["save this page", null],
+    ["save this file in the vault folder", null],
+    ["write a mail", null],
+    ["click", null],
+  ])
+    assert.deepEqual(named(text), wanted, text);
+});
+
+/** A desk with these controls and apps. */
+const apps = [{ name: "WhatsApp" }, { name: "Dia", pid: 7 }];
+function withApps(controls) {
+  const got = quiet({ controls });
+  got.w.computer.apps.list = async () => apps;
+  return got;
+}
+const ok = { x: 1, y: 1, w: 9, h: 9 };
+
+test("SPD-2 “click OK” presses what has exactly this name, without a model", async () => {
+  const { w, asked, steps } = withApps([
+    { ref: 1, role: "button", name: "OK", ...ok },
+    { ref: 2, role: "button", name: "Look", ...ok },
+  ]);
+  await w.type("Click OK on the pop-up");
+  await until(() => w.state("Click OK on the pop-up") === "done");
+  assert.deepEqual(steps(), [
+    { action: "press", ref: 1, words: "OK", effect: "none" },
+  ]);
+  assert.equal(asked.length, 0);
+});
+
+test("SPD-2 “open WhatsApp and …” opens it before a model has read the rest", async () => {
+  const text = "Open WhatsApp and write to Priya";
+  const { w, asked, steps } = withApps([]);
+  await w.type(text);
+  await until(() => w.state(text) === "done");
+  assert.deepEqual(
+    steps().map((s) => s.input.app),
+    ["WhatsApp"],
+  );
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].last, /Already done.*WhatsApp/);
+});
+
+test("SPD-2 the model decides if nothing or more than one thing has that name", async () => {
+  const button = (ref) => ({ ref, role: "button", name: "OK", ...ok });
+  for (const controls of [
+    [button(1), button(2)],
+    [],
+    [{ ...button(1), state: { disabled: true } }],
+  ]) {
+    const { w, asked, steps } = withApps(controls);
+    await w.type("Click OK");
+    await until(() => w.state("Click OK") === "done");
+    assert.deepEqual([steps().length, asked.length], [0, 1]);
+  }
+});
+
+test("SPD-2 any app on this computer opens and closes by its exact name, and no other word does", async () => {
+  for (const [text, action, app] of [
+    ["open WhatsApp", "open_app", "WhatsApp"],
+    ["close Dia", "quit_app", "Dia"],
+    ["close WhatsApp", null], // it isn't open, so something else may be meant
+    ["close the window", null],
+    ["close this tab", null],
+    ["open spari", null],
+  ]) {
+    const { w, asked, steps } = withApps([]);
+    await w.type(text);
+    await until(() => w.state(text) === "done");
+    assert.deepEqual(
+      steps().map((s) => [s.action, s.input.app]),
+      action ? [[action, app]] : [],
+      text,
+    );
+    assert.equal(asked.length, action ? 0 : 1, text);
+  }
 });
 
 test("SPD-2 what needs a look at the screen stays with the model", () => {

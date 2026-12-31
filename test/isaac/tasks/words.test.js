@@ -235,7 +235,7 @@ test("CTL-11 a model that breaks, or answers nonsense, costs no words either", a
   }
 });
 
-test("CTL-11 a task is only replaced if two answers agree", async () => {
+test("CTL-11 a new request takes the place of the old one", async () => {
   for (const drops of [false, true]) {
     const w = world({
       think: endless(),
@@ -243,7 +243,7 @@ test("CTL-11 a task is only replaced if two answers agree", async () => {
     });
     await start(w);
     await w.type("Open Notes");
-    assert.equal(w.state("Go"), drops ? "stopped" : "waiting");
+    assert.equal(w.state("Go"), "stopped");
     assert.equal(w.state("Open Notes"), "running");
     w.tasks.stop();
   }
@@ -489,18 +489,70 @@ test("CTL-9 one more thing while a send is on its way is thought over first", as
   assert.deepEqual(w.whats(), ["Hi 1"]);
 });
 
-test("speech that goes on before the first step belongs to the same request", async () => {
-  const w = world({ think: endless(), limits: { join: 2000 } });
-  const now = Date.now();
-  w.brains.next("think", { late: 30 });
-  await w.tasks.offer(
-    spoken("Send the photo", { startedAt: now - 900, endedAt: now }),
-  );
-  await w.tasks.offer(
-    spoken("to Priya", { startedAt: now + 5, endedAt: now + 10 }),
-  );
+test("CTL-9 speech that goes on belongs to the same request, and the work goes on meanwhile", async () => {
+  let asked = 0;
+  const heard = [];
+  const w = world({
+    think: async (role, { corrections, done }) => {
+      asked++;
+      await later(15);
+      heard.push([...corrections]);
+      return done.length > 2
+        ? { text: "Done" }
+        : { steps: [press(`Write ${corrections.join(", ") || "nothing"}`)] };
+    },
+    limits: { join: 2000 },
+  });
+  let at = Date.now();
+  const say = (text) =>
+    w.tasks.offer(spoken(text, { startedAt: at + 1, endedAt: (at += 5) }));
+  await say("Open Notes and write a list");
+  await until(() => asked === 1);
+  await say("milk");
+  await say("and eggs");
+  await until(() => w.state("Open Notes") === "done");
   assert.equal(w.tasks.list().length, 1);
-  assert.equal(w.task("Send").request, "Send the photo to Priya");
+  // The first answer still counted, although two pieces came while it was made.
+  assert.equal(w.whats()[0], "Write nothing");
+  assert.equal(w.whats()[1], "Write milk, and eggs");
+  assert.deepEqual(w.task("Open Notes").corrections, ["milk", "and eggs"]);
+});
+
+test("CTL-9 it begins while the user still speaks, but sends only when they are done", async () => {
+  const w = world({
+    think: (role, { done }) =>
+      done.length > 1
+        ? { text: "Done" }
+        : { steps: [done.length ? send("Hi") : press("New message")] },
+    asks: () => false,
+    limits: { join: 2000 },
+  });
+  await w.speak("Write to Priya");
+  w.ear.tell("SpeechStarted", { utteranceId: "more", at: Date.now() });
+  await until(() => w.did.length === 1);
+  await later(20);
+  assert.deepEqual(w.whats(), ["New message"]);
+  await w.speak("that I am late", { utteranceId: "more" });
+  await until(() => w.state("Write to Priya") === "done");
+  assert.equal(w.did.length, 2);
+});
+
+test("SPD-2 a phrase that goes on isn’t over with the phrase", async () => {
+  const w = world({
+    think: (role, { done, corrections }) =>
+      done.length > 1 ? { text: "Done" } : { steps: [press(corrections[0])] },
+    limits: { join: 2000 },
+  });
+  w.slow = 20;
+  const now = Date.now();
+  await w.tasks.offer(
+    spoken("Open Safari", { startedAt: now - 500, endedAt: now }),
+  );
+  await w.tasks.offer(
+    spoken("and look for shoes", { startedAt: now + 1, endedAt: now + 9 }),
+  );
+  await until(() => w.state("Open Safari") === "done");
+  assert.equal(w.whats().at(-1), "and look for shoes");
 });
 
 test("yes and no go to the gate while a question is open", async () => {

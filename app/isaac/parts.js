@@ -135,6 +135,7 @@ const parts = {
     remove: {}, // remove(id, lossId?). Without lossId it only says { loss: { id, says } }
     recordings: { now, gives: "Recording[]" }, // of all playbooks
     saveRecording: { takes: ["Recording"] }, // { ok: true } or { error }
+    moveRecording: {}, // moveRecording(id, playbookId) -> { ok: true } or { error }
     removeRecording: {}, // removeRecording(id, lossId?), like remove()
     propose: { takes: ["Final"], gives: "FactDraft?" }, // propose(final, scope?). null: not something to remember
     remember: {}, // remember(draft, clickId)
@@ -166,6 +167,9 @@ const parts = {
     // fill({ hint?, taskId, epoch, caller? }, { other }), called by the gate only.
     // other(run): runs it only if the task may act at this moment
     fill: { gives: "LoginEnd" },
+    // save({ name?, taskId, epoch, caller? }, { other, isOver }): opens the computer's own
+    // window with the address of the page in front, and waits while the user types
+    save: { gives: "LoginSaved" },
     isWatching: { now, gives: "boolean" }, // a login is being filled in, or was in the last 2 minutes
     // state(again?) -> what Settings shows. again: the user wants a new look at a
     // locked keychain. Without that nobody asks it twice
@@ -204,6 +208,7 @@ const parts = {
     edit: {}, // edit(id) -> a saved one as the draft
     drop: {}, // the draft is gone
     save: {}, // save({ name, purpose, steps }), after a click on Save -> { ok, id } or { error }
+    move: {}, // move(id, playbookId), as in personal
     remove: {}, // remove(id, lossId?), as in personal
     list: { now, gives: "Recording[]" },
     run: {}, // run(id) -> { ok, taskId } or { error }
@@ -220,11 +225,17 @@ const parts = {
  * them. The text of all others, such as JavaScript's own, only goes to the log.
  */
 function inWords(error) {
-  const code = error?.code ?? "";
-  if (/^[a-z_]+$/.test(code) && code !== "contract") return error.message;
+  if (!isUnknown(error)) return error.message;
   console.error("Something went wrong in Isaac:", error);
+  heard?.(error);
   return "Something went wrong in Isaac.";
 }
+/** Nobody wrote words for this one: a mistake in Isaac itself. */
+const isUnknown = (error) =>
+  !/^[a-z_]+$/.test(error?.code ?? "") || error.code === "contract";
+let heard = null;
+/** listener(error) hears of every such mistake. */
+const onUnknown = (listener) => (heard = listener);
 
 const wrong = (message) =>
   Object.assign(TypeError(message), { code: "contract" });
@@ -331,4 +342,4 @@ function part(name, made) {
   );
 }
 
-module.exports = { inWords, part, parts };
+module.exports = { inWords, isUnknown, onUnknown, part, parts };

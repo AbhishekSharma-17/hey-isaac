@@ -50,6 +50,26 @@ test("CTL-12 one task on the screen, three jobs beside it, one of them in the br
     );
 });
 
+test("CTL-3 why a job paused is gone from the bar once that job was removed, also while another task waits for a yes", async () => {
+  const w = world({
+    think: (role, { request }) => {
+      if (request.startsWith("none"))
+        throw Object.assign(Error("No key."), { code: "no_key" });
+      return { steps: [press("Send")] };
+    },
+    sorts,
+    asks: () => true,
+  });
+  w.type("Go");
+  await until(() => w.open.size);
+  await w.type("none 1");
+  await until(() => w.state("none 1") === "paused");
+  assert.match(w.states.at(-1).text, /No key/);
+  await w.tasks.stop("list", w.task("none 1").id);
+  await later(2);
+  assert.doesNotMatch(w.states.at(-1).text, /No key/);
+});
+
 test("CTL-12 two tasks never act on the screen at the same time, also around a change", async () => {
   const w = world({
     think: endless(),
@@ -70,29 +90,94 @@ test("CTL-12 two tasks never act on the screen at the same time, also around a c
   await w.type("Now this");
   await until(() => w.did.some((d) => d.taskId === w.task("Now this").id));
   assert.equal(most, 1);
-  assert.equal(w.task("Go").state, "waiting");
-  assert.equal(w.task("Go").reason, "screen");
+  assert.equal(w.state("Go"), "stopped");
   await w.tasks.stop("list", w.task("Now this").id);
 });
 
-test("CTL-12 “do this first”: the other task comes back afterwards", async () => {
+test("CTL-12 “then go on”: only then does the other task come back afterwards", async () => {
   let n = 0;
   const w = world({
     think: (role, { request, done }) =>
       request === "Go" || !done.length
         ? { steps: [press(`${request} ${++n}`)] }
         : { text: "Done" },
-    sorts: { "Now this": { kind: "first", place: "screen" } },
+    sorts: { "Now this, then go on": { kind: "first", place: "screen" } },
   });
   w.type("Go");
   await until(() => w.did.length > 1);
-  await w.type("Now this");
+  await w.type("Now this, then go on");
   await until(() => w.state("Now this") === "done");
   const before = w.did.length;
   await until(() => w.did.length > before);
   assert.equal(w.state("Go"), "running");
   const all = w.whats();
   assert.equal(new Set(all).size, all.length);
+});
+
+test("CTL-12 an old request never comes back by itself, however many follow it", async () => {
+  const next = endless();
+  const some = ["Open the calculator", "Close these tabs", "Write a list"];
+  const w = world({
+    think: (role, { request }) =>
+      /chat|carry/i.test(request) ? next() : { text: "Done" },
+    sorts: (says) => ({
+      kind: some.indexOf(says) % 2 ? "replace" : "first",
+      place: "screen",
+    }),
+  });
+  w.type("Go to the start of this chat");
+  await until(() => w.did.length);
+  for (const text of some) {
+    await w.type(text);
+    await until(() => w.state(text) === "done");
+    const before = w.did.length;
+    await later(20);
+    assert.equal(w.did.length, before, text);
+    assert.equal(w.state("start of this chat"), "stopped");
+  }
+});
+
+test("CTL-8 “carry on” brings back what another request took the place of", async () => {
+  const next = endless();
+  const w = world({
+    think: (role, { request }) =>
+      request === "Go" ? next() : { text: "Done" },
+    sorts: { "Now this": { kind: "first", place: "screen" } },
+  });
+  w.type("Go");
+  await until(() => w.did.length);
+  await w.type("Now this");
+  await until(() => w.state("Now this") === "done");
+  const before = w.did.length;
+  await w.type("carry on");
+  await until(() => w.did.length > before);
+  assert.equal(w.state("Go"), "running");
+});
+
+test("CTL-12 what should go on afterwards ends with the next request", async () => {
+  const next = endless();
+  let finish;
+  const w = world({
+    think: (role, { request }) =>
+      request === "Go"
+        ? next()
+        : request === "Open Notes"
+          ? { text: "Done" }
+          : new Promise((resolve) => (finish = () => resolve({ text: "" }))),
+    sorts: {
+      "This, then continue": { kind: "first", place: "screen" },
+      "Open Notes": { kind: "first", place: "screen" },
+    },
+  });
+  w.type("Go");
+  await until(() => w.did.length);
+  await w.type("This, then continue");
+  await until(() => finish);
+  assert.equal(w.task("Go").reason, "screen");
+  await w.type("Open Notes");
+  await until(() => w.state("Open Notes") === "done");
+  await later(20);
+  assert.equal(w.state("Go"), "stopped");
 });
 
 test("CTL-12 a job that turns out to need the screen waits for its turn", async () => {
@@ -243,7 +328,10 @@ test("the gate is asked nothing twice when Brains asks about the monthly limit",
           content: "Go on?",
           receipt: [],
         });
-        if (got.answer !== "yes") throw Error("Your monthly limit is reached.");
+        if (got.answer !== "yes") {
+          const text = "Your monthly limit is reached.";
+          throw Object.assign(Error(text), { code: "over_limit" });
+        }
         return { text: "Done" };
       },
     });

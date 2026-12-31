@@ -86,20 +86,27 @@ function createOnPrograms({ commands, halt, logins, personal, pause }) {
       lock: "screen",
       plan: async ({ input, me }) => ({
         kinds: [],
+        sure: true, // whatever a model says about the effect
         // Logins asks its own question through gate.ask, right before filling.
-        act: async ({ other, taskId, epoch }) => {
+        act: async ({ other, isOver, taskId, epoch }) => {
           await other(async () => {}); // not in the name of a stopped task
           const { caller } = me.task;
-          const task = { ...input, taskId, epoch, ...(caller && { caller }) };
-          const { result, label, says } = logins?.isOn()
+          const task = {
+            ...input,
+            taskId,
+            epoch,
+            isOver,
+            ...(caller && { caller }),
+          };
+          const { result, label, says, why } = logins?.isOn()
             ? await logins.fill(task, { other })
             : { result: "needs_user" };
-          const data = { result, ...(label && { label }) };
+          const data = { result, ...(label && { label }), ...(why && { why }) };
           if (result === "filled")
             return {
               status: "done",
               data,
-              message: `The login “${label}” was filled in.`,
+              message: `The login “${label}” was filled in and Sign in was pressed.`,
             };
           const no = {
             declined: "You said no.",
@@ -112,6 +119,31 @@ function createOnPrograms({ commands, halt, logins, personal, pause }) {
           const message =
             result === "locked" ? "The logins are locked." : signIn;
           return { status: "refused", data, message };
+        },
+      }),
+    },
+    {
+      name: "save_login",
+      description:
+        "Save a login for the website in front: “save this in the vault”. It opens a window with name and address filled in, where the user types username and password. name: only if the user said one.",
+      available: () => logins?.isOn() ?? false,
+      input: { name: text },
+      risk: 1,
+      lock: "screen",
+      plan: async ({ input, me }) => ({
+        kinds: [],
+        sure: true, // it opens a window and saves nothing by itself
+        act: async ({ other, isOver, taskId, epoch }) => {
+          if (me.task.caller)
+            throw fault("refused", "Only the user can save a login.");
+          const task = { ...input, taskId, epoch };
+          const { saved, says } = await logins.save(task, { other, isOver });
+          return saved
+            ? { status: "done", message: "The login is saved." }
+            : {
+                status: "refused",
+                message: says ?? "The window was closed without saving.",
+              };
         },
       }),
     },

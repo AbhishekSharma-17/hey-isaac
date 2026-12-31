@@ -25,6 +25,8 @@ class VaultWindow: NSObject, NSWindowDelegate {
         stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
         let view = NSView(); view.addSubview(stack); window.contentView = view
         NSLayoutConstraint.activate([stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor), stack.topAnchor.constraint(equalTo: view.topAnchor), stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
+        // Without it the boxes and buttons end at the window's edge: a stack keeps no room on the side it isn't aligned to.
+        stack.widthAnchor.constraint(equalToConstant: width + stack.edgeInsets.left + stack.edgeInsets.right).isActive = true
         trouble.textColor = .systemRed; trouble.font = .systemFont(ofSize: 12); trouble.isHidden = true
         spinner.style = .spinning; spinner.controlSize = .small; spinner.isDisplayedWhenStopped = false
     }
@@ -59,7 +61,7 @@ class VaultWindow: NSObject, NSWindowDelegate {
     func button(_ name: String, _ run: @escaping () -> Void) -> NSButton { let b = NSButton(title: name, target: nil, action: nil); b.bezelStyle = .rounded; act(b, run); buttons.append(b); return b }
     /// The last one is the main button and has the Return key.
     func footer(_ left: [NSButton] = [], _ right: [NSButton]) {
-        stack.addArrangedSubview(trouble); trouble.preferredMaxLayoutWidth = width; space(12)
+        space(18); stack.addArrangedSubview(trouble); trouble.preferredMaxLayoutWidth = width; space(12)
         right.last?.keyEquivalent = "\r"
         let gap = NSView(); gap.setContentHuggingPriority(.init(1), for: .horizontal)
         let row = NSStackView(views: left + [gap, spinner] + right); row.spacing = 8; stack.addArrangedSubview(row); row.widthAnchor.constraint(equalToConstant: width).isActive = true
@@ -212,12 +214,13 @@ final class SetupWindow: VaultWindow {
 
 final class LoginWindow: VaultWindow {
     private var name: NSTextField!, site: NSTextField!, user: NSTextField!, password: NSTextField!, shown: NSTextField?, guarded: NSButton!
-    override var first: NSView? { name }
-    /// old: the login to change. saved: after it was written.
-    init(_ vault: Vault, _ old: Login?, _ saved: @escaping () -> Void = {}) {
+    override var first: NSView? { name.stringValue.isEmpty || site.stringValue.isEmpty ? name : user }
+    /// old: the login to change. new: what is known of one to add, its name and address. saved: after it was written.
+    init(_ vault: Vault, _ old: Login?, new: Login? = nil, _ saved: @escaping () -> Void = {}) {
         super.init(old == nil ? "Add a login" : "Change a login")
-        heading(old == nil ? "Add a login" : "Change this login", "Only the name is ever shown to an AI. Everything else stays in this Mac’s own windows.")
-        name = field("Name", "Amazon, work", value: old?.label ?? ""); site = field("Address of the sign-in page", "www.amazon.in", value: old?.sites.map { $0.replacingOccurrences(of: "https://", with: "") }.joined(separator: ", ") ?? "")
+        let known = old ?? new
+        heading(old != nil ? "Change this login" : new?.sites.first.map { "Save your login for \($0.replacingOccurrences(of: "https://", with: ""))" } ?? "Add a login", "Only the name is ever shown to an AI. Everything else stays in this Mac’s own windows.")
+        name = field("Name", "Amazon, work", value: known?.label ?? ""); site = field("Address of the sign-in page", "www.amazon.in", value: known?.sites.map { $0.replacingOccurrences(of: "https://", with: "") }.joined(separator: ", ") ?? "")
         user = field("Username or email", value: old?.username ?? ""); password = field("Password", old == nil ? "" : "Unchanged", secure: true)
         guarded = check("Touch ID every time", "Good for email, banking and work administration.", on: old?.protected ?? false)
         let save = button("Save") { [unowned self] in
@@ -269,19 +272,20 @@ final class ListWindow: VaultWindow, NSTableViewDataSource, NSTableViewDelegate 
         for (id, title, w) in [("label", "Name", 180.0), ("user", "Username", 180.0), ("site", "Website", 180.0)] {
             let c = NSTableColumn(identifier: .init(id)); c.title = title; c.width = w; c.isEditable = false; table.addTableColumn(c)
         }
-        table.dataSource = self; table.delegate = self; table.usesAlternatingRowBackgroundColors = true; table.setAccessibilityLabel("Your logins"); table.allowsEmptySelection = true
-        let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.borderType = .bezelBorder; stack.addArrangedSubview(scroll)
-        scroll.widthAnchor.constraint(equalToConstant: width).isActive = true; scroll.heightAnchor.constraint(equalToConstant: 200).isActive = true; space(8)
+        table.style = .inset; table.rowHeight = 32; table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle; table.gridStyleMask = .solidHorizontalGridLineMask; table.gridColor = .separatorColor
+        table.dataSource = self; table.delegate = self; table.setAccessibilityLabel("Your logins"); table.allowsEmptySelection = true
+        let scroll = NSScrollView(); scroll.documentView = table; scroll.hasVerticalScroller = true; scroll.borderType = .lineBorder; stack.addArrangedSubview(scroll)
+        scroll.widthAnchor.constraint(equalToConstant: width).isActive = true; scroll.heightAnchor.constraint(equalToConstant: 232).isActive = true; space(10); table.sizeToFit()
         change = button("Change…") { [unowned self] in if let l = chosen { LoginWindow(vault, l) { [weak self] in self?.reload() }.show() } }
         remove = button("Delete…") { [unowned self] in
             guard let l = chosen else { return }
             confirm("Delete “\(l.label)”?", "It is gone for good. Your account at the website stays.", "Delete") { [unowned self] in busy({ try vault.change { $0.logins.removeAll { $0.id == l.id } } }) { [unowned self] in reload() } }
         }
-        let row = NSStackView(views: [button("Add…") { LoginWindow(vault, nil) { [weak self] in self?.reload() }.show() }, change, remove]); stack.addArrangedSubview(row); space(20)
+        let row = NSStackView(views: [button("Add…") { LoginWindow(vault, nil) { [weak self] in self?.reload() }.show() }, change, remove]); stack.addArrangedSubview(row); space(24)
+        text("Safety", 13, .semibold); space(10)
         popup("Before Isaac fills one in, it needs", ListWindow.asks.map(\.1), ListWindow.asks.firstIndex { $0.0 == all.settings.approve } ?? 0) { [unowned self] n in set { $0.approve = ListWindow.asks[n].0 } }
         let waits = ListWindow.waits.contains(all.settings.minutes) ? ListWindow.waits : (ListWindow.waits + [all.settings.minutes]).sorted()
         popup("They lock after this time without use", waits.map { $0 < 60 ? "\($0) minutes" : $0 == 60 ? "1 hour" : "\($0 / 60) hours" }, waits.firstIndex(of: all.settings.minutes) ?? 0) { [unowned self] n in set { $0.minutes = waits[n] } }
-        space(16)
         let has = (try? vault.state().ways.contains("password")) ?? false
         footer([button(has ? "Change master password…" : "Add a master password…") { ChangeMasterWindow(vault, has: has).show() }, button("Delete all…") { [unowned self] in
             confirm("Delete all logins?", "Isaac’s store and all \(self.all.logins.count) logins in it are gone for good. A copy in a backup still opens with a master password, if you had one.", "Delete all") { [unowned self] in busy({ try vault.deleteAll() }) { [unowned self] in window.close() } }
@@ -291,7 +295,7 @@ final class ListWindow: VaultWindow, NSTableViewDataSource, NSTableViewDelegate 
     private func popup(_ name: String, _ items: [String], _ at: Int, _ run: @escaping (Int) -> Void) {
         let l = NSTextField(labelWithString: name), p = NSPopUpButton(); p.addItems(withTitles: items); p.selectItem(at: at); p.setAccessibilityLabel(name); act(p) { [unowned p] in run(p.indexOfSelectedItem) }
         let gap = NSView(); gap.setContentHuggingPriority(.init(1), for: .horizontal)
-        let row = NSStackView(views: [l, gap, p]); stack.addArrangedSubview(row); row.widthAnchor.constraint(equalToConstant: width).isActive = true
+        let row = NSStackView(views: [l, gap, p]); stack.addArrangedSubview(row); row.widthAnchor.constraint(equalToConstant: width).isActive = true; space(10)
     }
     private func set(_ work: @escaping (inout Logins.Settings) -> Void) { let vault = vault; busy({ try vault.change { work(&$0.settings) } }) {} }
     private var chosen: Login? { all.logins.indices.contains(table.selectedRow) ? all.logins[table.selectedRow] : nil }
@@ -300,7 +304,12 @@ final class ListWindow: VaultWindow, NSTableViewDataSource, NSTableViewDelegate 
     func numberOfRows(in t: NSTableView) -> Int { all.logins.count }
     func tableView(_ t: NSTableView, viewFor c: NSTableColumn?, row: Int) -> NSView? {
         let l = all.logins[row], s = c?.identifier.rawValue == "label" ? (l.protected ? "\(l.label) (Touch ID)" : l.label) : c?.identifier.rawValue == "user" ? l.username : l.sites.map { $0.replacingOccurrences(of: "https://", with: "") }.joined(separator: ", ")
-        let f = NSTextField(labelWithString: s); f.lineBreakMode = .byTruncatingTail; f.toolTip = s; return f
+        let f = NSTextField(labelWithString: s); f.lineBreakMode = .byTruncatingTail; f.toolTip = s
+        f.font = .systemFont(ofSize: 13, weight: c?.identifier.rawValue == "label" ? .medium : .regular); f.textColor = c?.identifier.rawValue == "label" ? .labelColor : .secondaryLabelColor
+        // A bare text would stand at the top of its row.
+        let cell = NSTableCellView(); cell.addSubview(f); cell.textField = f; f.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([f.leadingAnchor.constraint(equalTo: cell.leadingAnchor), f.trailingAnchor.constraint(equalTo: cell.trailingAnchor), f.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
+        return cell
     }
     func tableViewSelectionDidChange(_ n: Notification) { select() }
     override func windowWillClose(_ n: Notification) { all = Logins(); table.reloadData(); super.windowWillClose(n) }
@@ -316,8 +325,16 @@ enum VaultWindows {
     static func open(_ call: Call) throws -> J {
         let vault = try Vault.of(call), which = try call.p.need(try call.p.string("which"), "which"), state = try vault.state()
         guard ["add", "list", "setup"].contains(which) else { throw Fault.unavailable("there is no second place yet") }
-        if which == "setup" || !state.exists || state.trouble != nil { try VaultWindow.wait { SetupWindow(vault, state) }; return [:] }
-        if which == "add" { try VaultWindow.wait { LoginWindow(vault, nil) }; return [:] }
+        // site and name: what somebody asked to save. What isn't an address is left out, and the user sees and can change all of it.
+        if which == "setup" || !state.exists || state.trouble != nil { try VaultWindow.wait { SetupWindow(vault, state) } }
+        if which == "setup" { return [:] }
+        guard let now = try? vault.state(), now.exists, now.trouble == nil else { return ["saved": false] }
+        if which == "add" {
+            let site = try call.p.string("site").flatMap(VaultRules.site), label = try call.p.string("name") ?? site.map(VaultRules.name) ?? ""
+            var saved = false
+            try VaultWindow.wait { LoginWindow(vault, nil, new: Login(label: String(label.prefix(60)), sites: site.map { [$0] } ?? [])) { saved = true } }
+            return ["saved": saved]
+        }
         switch vault.isOpen ? vault.prove("show your logins", until: ticks() + 80) : vault.unlock("show your logins", until: ticks() + 80) {
         case .open: let all = try vault.read(); try VaultWindow.wait { ListWindow(vault, all) }
         case .declined: break

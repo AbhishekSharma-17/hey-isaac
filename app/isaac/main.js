@@ -2,6 +2,7 @@
 // What each part offers is in parts.js, what they say to each other in contracts.js.
 const { homedir, totalmem } = require("node:os");
 const { join } = require("node:path");
+const { onUnknown } = require("./parts");
 const { functions, later } = require("./platform");
 const { standIns } = require("./stand-in");
 const { createAwake } = require("./awake");
@@ -15,13 +16,15 @@ const { WhisperServer } = require("./ear/whisper");
 const { createEyes } = require("./eyes");
 const { createGate } = require("./hands");
 const { createQuestionWindow } = require("./hands/question-window");
-const { claudeCode } = require("./outside/claude-code");
+const { createPlaces, disk } = require("./commands/places");
+const { createAgents } = require("./outside/agents");
 const { createDoorway } = require("./outside/doorway");
 const { createPersonal, openSaved } = require("./personal");
 const { createAccess } = require("./personal/access");
 const { createDesk } = require("./personal/desk");
 const { english: tr } = require("./personal/texts");
 const { createWindows } = require("./personal/windows");
+const { createLog } = require("./log");
 const { createLogins } = require("./logins");
 const { createTasks } = require("./tasks");
 const { createStore } = require("./tasks/crash-note");
@@ -50,6 +53,7 @@ const uses = {
       ),
   ),
   tasks: [
+    "apps.list",
     "pauseWindow.show",
     "pauseWindow.hide",
     "hotkeys.register",
@@ -93,7 +97,7 @@ const inBrowser = {
 };
 /** Only the gate can have a login filled in. */
 const withLogins = {
-  gate: ["isOn", "isWatching", "fill", "mayLeave"],
+  gate: ["isOn", "isWatching", "fill", "save", "mayLeave"],
   desk: ["state", "window", "lock"],
 };
 const some = (part, names) =>
@@ -146,7 +150,10 @@ function connect({
   login.repair();
   const data = app.getPath("userData");
   const openPage = (address) => shell.openExternal(address);
-  const { all: isaac, fill } = standIns();
+  const { all: isaac, fill: put } = standIns();
+  const log = createLog({ file: join(data, "isaac.log") });
+  onUnknown(log.trouble);
+  const fill = (name, made) => put(name, log.timed(name, made));
   const { tasks, ear, eyes, brains, gate, commands, personal, show } = isaac;
   const { browser, logins, recordings } = isaac;
   const orders = createOrders({ personal, recordings, tasks, show, tr });
@@ -346,11 +353,12 @@ function connect({
       console.error("Reading words isn’t ready:", error),
     );
   const messenger = join(process.resourcesPath, "hey-isaac");
+  const places = createPlaces({ home: homedir(), disk });
   // An older Mac library and Linux have no door. Settings says so then.
   const doorway = computer.supports("door")
     ? createDoorway({
-        open: ({ onCall }) =>
-          computer.door({ folder: data, messenger, onCall }),
+        open: (listeners) =>
+          computer.door({ folder: data, messenger, ...listeners }),
         computer: only(computer, uses.outside),
         tasks,
         gate,
@@ -373,8 +381,14 @@ function connect({
       outside: {
         state: doorway.state,
         messenger,
-        link: (claude) =>
-          claudeCode({ computer, home: homedir(), claude, messenger }),
+        copy: (text) => computer.clipboard.write(text),
+        agents: createAgents({
+          computer,
+          home: homedir(),
+          find: async (name) => (await places.find(name))?.path,
+          messenger,
+          onOwn: doorway.onOwn,
+        }),
       },
     }),
     access,

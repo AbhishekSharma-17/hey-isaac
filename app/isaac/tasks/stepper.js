@@ -240,7 +240,7 @@ function createStepper(desk) {
         await desk.wait(limits.hands);
         continue;
       }
-      if (!desk.mustWait(memo, risky)) return true;
+      if (!desk.mustWait(risky)) return true;
       const left = desk.lastSign() + limits.hold - Date.now();
       // It was no speech after all. What needs a yes is still asked for.
       if (left <= 0) desk.forgetSpeech();

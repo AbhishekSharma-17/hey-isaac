@@ -187,22 +187,42 @@ function createLine(desk) {
     seats.queue = front ? [id, ...seats.queue] : [...seats.queue, id];
     advance(mayAsk);
   }
-  /** Before all others. The task on the screen comes back afterwards. */
-  function first(id) {
+  /**
+   * Before all others. What had the screen ends here, or old requests would come back
+   * in the middle of new ones. “Carry on” still brings it back. back: they said that it
+   * goes on afterwards.
+   */
+  function first(id, back = false) {
     if (waitsForBrowser(id)) return waitForBrowser(id);
     const canBeside =
       book.memo(id).place === "none" && seats.jobs.length < limits.jobs;
     if (canBeside && !desk.make.missing(id)) return startJob(id);
-    const back = seats.current;
-    if (back) {
-      const isPaused = state(back) === "paused";
-      desk.cut(back, isPaused ? {} : { state: "waiting", reason: "screen" });
-      leaveSeats(back);
+    const old = seats.current;
+    const isPaused = !!old && state(old) === "paused";
+    // What they paused themselves a moment ago, or what another program asked for.
+    const stays = back || isPaused || (!!old && book.get(old).from === "tool");
+    if (old) {
+      if (stays)
+        desk.cut(old, isPaused ? {} : { state: "waiting", reason: "screen" });
+      else putAside(old);
+      leaveSeats(old);
     }
     leaveSeats(id);
-    if (back) seats.queue = [back, ...seats.queue];
+    if (old && stays) {
+      book.memo(old).isAside = true; // only until their next request
+      seats.queue = [old, ...seats.queue];
+    }
     begin(id);
+    if (old && !stays) seats.last = old;
     desk.changed();
+  }
+  /** They went on to something else. */
+  function putAside(id) {
+    desk.talk.event(
+      id,
+      "Put aside unfinished, because the person went on to something else",
+    );
+    desk.cut(id, { state: "stopped" });
   }
   /** The user asked for it, and nothing else has the screen. */
   function start(id) {
@@ -224,6 +244,7 @@ function createLine(desk) {
     finish,
     enqueue,
     first,
+    putAside,
     start,
   };
 }

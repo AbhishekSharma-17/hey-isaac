@@ -199,27 +199,56 @@ function createWorld({ platform = "darwin", ready = [], vault, ...more } = {}) {
       void allowed.set(path, { id: path, folder: path, kind: "folder" }),
     remove: (id) => void allowed.delete(id),
   });
-  // Other programs: the door, and the button for Claude Code.
-  const claude = {
-    added: 0,
-    answer: { ok: true, hasGuide: true },
-    replaces: null,
+  // Other programs: the door, and the agents that can be connected with it.
+  const messenger = "/Applications/Isaac.app/Contents/Resources/hey-isaac";
+  const agents = {
+    states: { claude: "none", codex: "none" },
+    points: undefined,
+    answers: [], // of the next clicks, before it works
+    test: { ok: true },
+    ran: [],
+    copied: [],
+  };
+  const look = async (id) => {
+    const state = agents.states[id];
+    const add = {
+      claude: `mcp add --scope user isaac -- ${messenger} mcp`,
+      codex: `mcp add isaac -- ${messenger} mcp`,
+    }[id];
+    const remove =
+      id === "claude" ? "mcp remove --scope user isaac" : "mcp remove isaac";
+    const isThere = id === "claude" && state !== "none";
+    return {
+      id,
+      name: { claude: "Claude Code", codex: "Codex" }[id],
+      state,
+      ...(state !== "missing" && {
+        points: agents.points,
+        connect: [...(isThere ? [remove] : []), add].map(
+          (c) => `/x/${id} ${c}`,
+        ),
+        disconnect: [`/x/${id} ${remove}`],
+      }),
+    };
   };
   const outside = {
-    messenger: "/Applications/Isaac.app/Contents/Resources/hey-isaac",
+    messenger,
     state: async () => (personal.get("outside") ? "open" : "off"),
-    link: async (path) => ({
-      replaces: claude.replaces,
-      shown: [
-        ...(claude.replaces ? [`${path} mcp remove --scope user isaac`] : []),
-        `${path} mcp add --scope user isaac -- ${outside.messenger} mcp`,
-      ],
-      add: async () => (
-        assert.equal(path, "/x/claude"),
-        claude.added++,
-        claude.answer
-      ),
-    }),
+    copy: async (text) => void agents.copied.push(text),
+    agents: {
+      list: () => Promise.all(["claude", "codex"].map(look)),
+      async change(id, how, seen) {
+        const now = (await look(id))[how];
+        if (String(now) !== String(seen)) return { ok: false, isOld: true };
+        const answer = agents.answers.shift() ?? { ok: true, hasGuide: true };
+        if (answer.ok) {
+          agents.ran.push(...now);
+          agents.states[id] = how === "connect" ? "connected" : "none";
+        }
+        return answer;
+      },
+      test: async () => agents.test,
+    },
   };
   const logins =
     vault &&
@@ -381,7 +410,7 @@ function createWorld({ platform = "darwin", ready = [], vault, ...more } = {}) {
     ear,
     commands,
     logins,
-    claude,
+    agents,
     login,
     desk,
     opened,

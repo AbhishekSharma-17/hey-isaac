@@ -5,10 +5,15 @@
 const alsoCalled = {
   ai: tr("model provider key API"),
   memory: tr("facts instructions prompt"),
-  playbooks: tr("record macro automation workflow"),
-  voice: tr("microphone speech language listen"),
+  playbooks: tr("workflow instructions rules job"),
+  recordings: tr("record macro automation repeat replay"),
+  voice: tr(
+    "microphone speech language listen model local cloud provider Whisper Nemotron ElevenLabs OpenRouter light standard memory",
+  ),
   shortcuts: tr("keyboard keys hotkey"),
-  commands: tr("allow ask hands-free autonomy terminal browser"),
+  commands: tr(
+    "allow ask hands-free autonomy terminal browser other programs agent MCP connect Claude Code Codex",
+  ),
   passwords: tr("login sign in vault keychain Touch ID"),
   costs: tr("money spending limit usage"),
   privacy: tr("access data history delete"),

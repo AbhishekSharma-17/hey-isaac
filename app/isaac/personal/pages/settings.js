@@ -3,7 +3,8 @@ const order = {
   ai: aiPage,
   memory: memoryPage,
   playbooks: playbooksPage,
-  recording: recordingPage, // only from a playbook, so it isn’t in the list on the left
+  recordings: recordingsPage,
+  recording: recordingPage, // one of them, so it isn’t in the list on the left
   voice: voicePage,
   shortcuts: shortcutsPage,
   commands: commandsPage,
@@ -55,8 +56,7 @@ async function redraw() {
   $("before").replaceChildren(...(before ? [before] : []));
   $("tools").replaceChildren(...(tools ? [tools] : []));
   $("content").replaceChildren(...nodes.filter(Boolean));
-  // A recording belongs to a playbook, so it has no place of its own there.
-  const at = name === "recording" ? "playbooks" : name;
+  const at = name === "recording" ? "recordings" : name;
   for (const node of $("nav").children)
     if (node.dataset.name === at) node.setAttribute("aria-current", "page");
     else node.removeAttribute("aria-current");
@@ -65,11 +65,11 @@ async function redraw() {
 
 // What another part or window changed. A form that is being filled in stays.
 const shows = {
-  playbooks: ["playbooks", "memory"],
+  playbooks: ["playbooks", "memory", "recordings"],
   active: ["playbooks"],
   draft: ["playbooks"],
-  runs: ["costs", "playbooks", "memory"],
-  recordings: ["playbooks", "recording", "memory"],
+  runs: ["costs", "playbooks", "memory", "recordings"],
+  recordings: ["recordings", "recording", "playbooks"],
   picturesOfApps: ["privacy"],
   shortcuts: ["shortcuts"],
   speechModel: ["voice"],
@@ -89,6 +89,7 @@ const names = {
   ai: tr("AI"),
   memory: tr("Memory"),
   playbooks: tr("Playbooks"),
+  recordings: tr("Recordings"),
   voice: tr("Voice"),
   shortcuts: tr("Shortcuts"),
   commands: tr("Permissions"),
@@ -104,6 +105,8 @@ const pictures = {
     '<path d="M7 3.750h8.500a2 2 0 0 1 2 2v14.500L12 16.500l-5.500 3.750V4.250a.5.5 0 0 1 .5-.5zM9.500 8h5M9.500 11.500h3.500"/>',
   playbooks:
     '<path d="M12 6.500C10.500 5 8 4.500 4 4.750v13C8 17.500 10.500 18 12 19.500c1.500-1.500 4-2 8-1.750v-13C16 4.500 13.500 5 12 6.500zM12 6.500v13"/>',
+  recordings:
+    '<circle cx="12" cy="12" r="8.250"/><circle cx="12" cy="12" r="3.250" fill="currentColor" stroke="none"/>',
   voice: '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>',
   shortcuts:
     '<path d="M9 9V6.500A2.500 2.500 0 1 0 6.500 9zM15 9h2.500A2.500 2.500 0 1 0 15 6.500zM15 15v2.500a2.500 2.500 0 1 0 2.500-2.500zM9 15H6.500A2.500 2.500 0 1 0 9 17.500zM9 9h6v6H9z"/>',

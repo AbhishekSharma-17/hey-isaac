@@ -94,27 +94,23 @@ async function hearStep() {
   const models = await ask("speech");
   const best = info.memoryGb <= smallGb ? "light" : "standard";
   size ??= info.settings.isSetUp ? info.settings.size : best;
-  const list = sizes().map((s) => ({
-    ...s,
-    badge: s.value === best && tr("Suggested"),
-  }));
   return {
     title: tr("How Isaac hears you"),
-    lead: tr("Both can be changed later in Settings."),
+    lead: tr("All of this can be changed later in Settings."),
     nodes: [
-      group(
-        null,
-        null,
-        choices(tr("How much Isaac uses"), list, size, async (v) => {
-          size = v;
-        }),
-      ),
       group(
         tr("Speech model"),
         null,
         models.length
           ? speechTable(models, (id) => ask("set", "speechModel", id))
           : h("p.empty", null, tr("No speech model here. You can still type.")),
+      ),
+      memoryGroup(
+        size,
+        async (v) => {
+          size = v;
+        },
+        best,
       ),
       group(
         null,

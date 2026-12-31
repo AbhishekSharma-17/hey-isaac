@@ -114,7 +114,7 @@ function createBar({ openWindow, screen, facts, act, after }) {
     if (!isQuiet) return v;
     // While the screen is shared only questions and the buttons stay (SET-7).
     const text = v.look === "asking" ? v.text : "";
-    const none = { partial: "", count: null, answers: [] };
+    const none = { partial: "", count: null, others: 0, answers: [] };
     return { ...v, ...none, text };
   }
   /** Nobody could answer a question that isn't there (SET-7). */

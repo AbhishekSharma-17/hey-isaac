@@ -64,6 +64,9 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
   const root = join(folder, "playbooks");
   const books = new Map(); // id -> { playbook, runs, recordings }
   const shut = new Map(); // id -> how many recordings the locked key store hides
+  const written = new WeakMap(); // recording -> when, or 0 if an older Isaac wrote it
+
+  const change = (id, more) => books.set(id, { ...books.get(id), ...more });
 
   /** The folder says which recordings there are, never the playbook's own file. */
   const show = (id, book, facts, recordings) =>
@@ -100,8 +103,36 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
       const value = files.read(`${at}/${name}`, fits(name));
       const one = value && opened(value);
       if (value && !one) shut.set(id, (shut.get(id) ?? 0) + 1);
+      if (one) written.set(one, value.at ?? 0);
       return one ? [freeze(one)] : [];
     });
+  }
+  /** Isaac ended in the middle of a move, so it is in two folders. The last one counts. */
+  function endMoves() {
+    const last = new Map();
+    const all = [...books.values()].flatMap((b) => b.recordings);
+    for (const one of all.sort((a, b) => written.get(a) - written.get(b)))
+      last.set(one.id, one);
+    for (const [id, { recordings }] of books) {
+      const mine = recordings.filter((r) => last.get(r.id) === r);
+      if (mine.length === recordings.length) continue;
+      setRecordings(id, mine);
+      for (const old of recordings)
+        if (!mine.includes(old)) tidyUp(last.get(old.id));
+    }
+  }
+  /** Takes it out of the folders of the other playbooks. */
+  function strip(id, playbookId) {
+    for (const other of books.keys())
+      if (other !== playbookId) files.wipe(`${parts(other).recordings}/${id}`);
+  }
+  /** What can’t be deleted now goes at the next start. */
+  function tidyUp({ id, playbookId }) {
+    try {
+      strip(id, playbookId);
+    } catch (error) {
+      console.error("An old copy of a recording is left:", error.message);
+    }
   }
   function load(id) {
     const at = parts(id);
@@ -128,6 +159,7 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
     ...names.filter((n) => isId(n) && n !== "general"),
   ])
     load(id);
+  endMoves();
   // What was deleted when Isaac was closed in that moment.
   if (fs.existsSync(folder))
     for (const name of fs.readdirSync(folder))
@@ -143,7 +175,6 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
     fs.renameSync(path, gone);
     erase(gone);
   }
-  const change = (id, more) => books.set(id, { ...books.get(id), ...more });
 
   function setFacts(id, facts) {
     const { playbook } = books.get(id);
@@ -158,6 +189,22 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
   function setRuns(id, runs) {
     files.write(parts(id).runs, runs);
     change(id, { runs: freeze(runs) });
+  }
+
+  function writeRecording(recording) {
+    const { id, playbookId } = recording;
+    if (!isRecordingId(id)) throw Error("Unknown recording: " + id);
+    const sealed = safe.close(JSON.stringify(recording));
+    const { recordings } = books.get(playbookId);
+    // Always later than what it replaces, also if the clock was set back.
+    const before = [...books.values()]
+      .flatMap((b) => b.recordings)
+      .find((r) => r.id === id);
+    const at = Math.max(now(), (written.get(before) ?? 0) + 1);
+    files.write(`${parts(playbookId).recordings}/${id}`, { sealed, at });
+    written.set(recording, at);
+    const others = recordings.filter((r) => r.id !== id);
+    setRecordings(playbookId, [...others, freeze(recording)]);
   }
 
   return {
@@ -199,6 +246,7 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
       });
     },
     remove(id) {
+      for (const one of books.get(id).recordings) strip(one.id, id);
       drop(join(root, id));
       books.delete(id);
       shut.delete(id);
@@ -213,23 +261,26 @@ function createLibrary({ files, folder, safe, now = Date.now }) {
     isShut: () => shut.size > 0,
     hidden: (id) => shut.get(id) ?? 0,
     /** Throws if this computer can't encrypt it. */
-    saveRecording(recording) {
-      const { id, playbookId } = recording;
-      if (!isRecordingId(id)) throw Error("Unknown recording: " + id);
-      const sealed = safe.close(JSON.stringify(recording));
-      files.write(`${parts(playbookId).recordings}/${id}`, { sealed });
-      const others = books
-        .get(playbookId)
-        .recordings.filter((r) => r.id !== id);
-      setRecordings(playbookId, [...others, freeze(recording)]);
+    saveRecording: writeRecording,
+    /** The new file is on the disk before the old one goes. */
+    moveRecording(from, id, playbookId) {
+      const { recordings } = books.get(from);
+      const old = recordings.find((r) => r.id === id);
+      const one = { ...old, playbookId };
+      writeRecording(one);
+      setRecordings(
+        from,
+        recordings.filter((r) => r !== old),
+      );
+      tidyUp(one);
     },
     removeRecording(playbookId, id) {
-      files.wipe(`${parts(playbookId).recordings}/${id}`);
+      strip(id);
       const left = books.get(playbookId).recordings.filter((r) => r.id !== id);
       setRecordings(playbookId, left);
     },
     runs: (id) => (books.get(id)?.runs ?? []).map(young),
-    /** { at, seconds, result, usd, unknown, planCalls, request? } */
+    /** { at, seconds, result, usd, unknown, planCalls, recording?, request? } */
     addRun(id, run) {
       if (!books.has(id)) return;
       const runs = [...books.get(id).runs, run].slice(-mostRuns);

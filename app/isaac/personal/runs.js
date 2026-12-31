@@ -7,6 +7,7 @@ function watchRuns({ tasks, brains, keepsWords, note, now }) {
   const started = new Map(); // taskId -> when it began to work
 
   async function ended(task, at) {
+    const recording = tasks.trail(task.id)?.replay?.recording;
     const cost = await brains.cost({ taskId: task.id }).catch(() => null);
     note(task.playbookId ?? "general", {
       at,
@@ -14,6 +15,7 @@ function watchRuns({ tasks, brains, keepsWords, note, now }) {
       result: task.state,
       // Without an answer nobody knows the price, and it is never $0 (CST-2).
       ...(cost ?? { usd: 0, unknown: 1, planCalls: 0 }),
+      ...(recording && { recording }), // its id, for “Last run”
       ...(keepsWords() && {
         request: [task.request, ...task.corrections].join("\n"),
       }),

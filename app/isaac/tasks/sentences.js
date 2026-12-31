@@ -1,7 +1,7 @@
 // What to do with the user's words. Isaac decides by itself and shows no buttons
 // for it. They are never lost: what can't be sorted goes to the running task as an
 // addition, and its model reads it (CTL-11).
-const { forGate } = require("../brains/rules");
+const { forGate, named } = require("../brains/rules");
 const { inWords } = require("../parts");
 const { control, plain } = require("./control");
 const { since } = require("./reply");
@@ -10,9 +10,14 @@ const { bounded, quietly } = require("./time");
 
 const when = {
   queue: "it comes after the others",
-  first: "it comes before the others",
+  first: "it comes first",
   replace: "it takes the place of another",
 };
+
+// Only in these words does an interrupted task go on by itself. In other languages, and
+// if they didn't say it, “carry on” does the same.
+const comesBack =
+  /\b(?:before that|meanwhile|in between|(?:do|open|show|check) (?:this|that|it) first|then (?:go on|go back|continue|carry on|keep going|finish))\b/i;
 
 function createSentences(desk) {
   const { book, limits, ear, brains, eyes, counts } = desk;
@@ -94,7 +99,7 @@ function createSentences(desk) {
       desk.goesOn(memo, final.startedAt)
     ) {
       memo.spokenAt = final.endedAt;
-      desk.join(current, text);
+      desk.add(current, text);
       return "handled";
     }
     if (isSaidTwice(text)) return "handled";
@@ -132,7 +137,7 @@ function createSentences(desk) {
       ["queued", "running"].includes(last.state) &&
       !last.corrections.length &&
       plain(last.request) === plain(text) &&
-      !phraseIn(text) &&
+      !phraseIn(text)?.step &&
       !/\b(?:again|more|next|another)\b/.test(plain(text))
     );
   }
@@ -147,7 +152,8 @@ function createSentences(desk) {
     const spokenAt = final.source === "spoken" ? final.endedAt : null;
     const phrase = phraseIn(text);
     // Asked while Isaac takes its first look, so nobody waits for the answer.
-    if (!phrase) size ??= sizeOf(brains, says, limits.sort);
+    if (!phrase || phrase.wish?.goesOn)
+      size ??= sizeOf(brains, says, limits.sort);
     desk.start(create({ request: text }, { spokenAt, phrase, size }));
   }
   /**
@@ -160,7 +166,9 @@ function createSentences(desk) {
       desk.personal?.get("language") ?? "en",
     );
     const step = forGate(was, text);
-    return step && { step, was };
+    if (step) return { step, was };
+    const wish = was ? null : named(text);
+    return wish && { wish };
   }
 
   function apply(sorted, final) {
@@ -217,7 +225,7 @@ function createSentences(desk) {
     if (!counts(at, ...desk.active())) sorted = { ...sorted, kind: "queue" };
     if (sorted.kind === "first" && sorted.task && now.queue.includes(id)) {
       desk.correct(id, text); // "the mail first, and in English"
-      desk.first(id);
+      desk.first(id, true);
       return "handled";
     }
     const memo = { place: sorted.place, size: sorted.size };
@@ -235,7 +243,7 @@ function createSentences(desk) {
       now.held ||= !now.current;
     }
     if (sorted.kind === "queue") desk.enqueue(next);
-    if (sorted.kind === "first") desk.first(next);
+    if (sorted.kind === "first") desk.first(next, comesBack.test(text));
     if (sorted.kind === "replace") replace(sorted.task?.id ?? id, next);
     return "handled";
   }

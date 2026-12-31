@@ -57,6 +57,7 @@ function createBook(onChange) {
         place: "screen", // "screen", "browser" or "none"
         plans: 0, // how many there were. Part of the names of their steps
         ours: [], // corrections that Isaac wrote, with words of a model in them
+        gone: [], // { id, text }: steps the user took off the list, in a model's words
         plan: [], // PlanSteps that aren't finished
         replan: false, // the user said something the plan doesn't know yet
         done: [], // every step that worked, in words
@@ -64,6 +65,7 @@ function createBook(onChange) {
         doubts: null, // the questions "again?" so far (again.js)
         permit: null, // the step that "do it again" was said to
         haltedAt: 0, // when it paused or asked
+        isAside: false, // something else came first, and it goes on after that
         handsAt: 0, // the user's last own click or key in the same app
         no: false, // the user said no to one of its steps
         kept: null, // { view, reply }: the first step, which came with the plan

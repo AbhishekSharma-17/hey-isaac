@@ -299,3 +299,128 @@ test("SHW-11 Brains hears which words are the user’s own, without what Isaac w
   assert.deepEqual(heard.at(-1).corrections[0], `Leave this out: ${goal}`);
   assert.deepEqual(heard.at(-1).words, ["Summarise this page", "Be brief"]);
 });
+
+/** “Go” with a list of three, and how often a model was asked for a plan. */
+function three(more) {
+  const w = world({
+    think: (role, { step }) => {
+      if (!step) w.plans++;
+      return step
+        ? { steps: [press(step.goal)] }
+        : { plan: [planned("1"), planned("2"), planned("3")] };
+    },
+    ...more,
+  });
+  w.plans = 0;
+  /** The × at the step n of the card. */
+  w.cross = async (n) => {
+    const { id, steps } = w.task("Go");
+    const step = steps.find((s) => s.label === `Goal ${n}`);
+    const done = w.tasks.edit(id, { remove: step.id });
+    assert.ok(!w.task("Go").steps.some((s) => s.id === step.id), "at once");
+    assert.deepEqual(await done, { ok: true });
+  };
+  return w;
+}
+
+test("ASK-6 without the step that is stuck the others go on at once, without a new plan", async () => {
+  const w = three({
+    perform: ({ step }) =>
+      step.words === "Goal 1" ? new Promise(() => {}) : {},
+    limits: { settle: 5 },
+  });
+  w.type("Go");
+  await until(() => w.did.length === 1);
+  await w.cross(1);
+  await until(() => w.state("Go") === "done");
+  assert.deepEqual(w.whats(), ["Goal 1", "Goal 2", "Goal 3"]);
+  assert.equal(w.plans, 1);
+});
+
+test("ASK-6 a step that Isaac asks about or paused at can be taken off, and it goes on", async () => {
+  for (const stuck of ["asks", "paused"]) {
+    let heard;
+    const w = three({
+      think: (role, input) => {
+        const { step } = input;
+        heard = input;
+        if (!step) return { plan: [planned("1"), planned("2"), planned("3")] };
+        if (step.goal !== "Goal 2") return { steps: [press(step.goal)] };
+        if (stuck === "asks")
+          return {
+            steps: [{ action: "ask_user", text: "Which one?", effect: "none" }],
+          };
+        throw Object.assign(Error("No."), { code: "bad_key" });
+      },
+    });
+    w.type("Go");
+    const state = stuck === "asks" ? "waiting" : "paused";
+    await until(() => w.state("Go") === state);
+    await w.cross(2);
+    await until(() => w.state("Go") === "done");
+    assert.deepEqual(w.whats(), ["Goal 1", "Goal 3"], stuck);
+    assert.deepEqual(heard.corrections, ["Leave this out: Goal 2"]);
+    assert.equal(w.states.at(-1).look, "ready");
+    assert.doesNotMatch(w.states.at(-1).text, /Which one|Paused/);
+  }
+});
+
+test("ASK-6 what the user paused stays paused without a step", async () => {
+  const w = three({ perform: () => later(20).then(() => ({})) });
+  w.type("Go");
+  await until(() => w.did.length === 1);
+  await w.tasks.pause("button");
+  await w.cross(1);
+  await later(30);
+  assert.equal(w.state("Go"), "paused");
+  assert.equal(w.did.length, 1);
+});
+
+test("ASK-6 a later step goes while another is done, and that one isn’t cut", async () => {
+  const w = three({ perform: () => later(20).then(() => ({})) });
+  w.type("Go");
+  await until(() => w.did.length === 1);
+  const { epoch } = w.task("Go");
+  await w.cross(2);
+  assert.equal(w.task("Go").epoch, epoch);
+  // Another correction would end a command that runs for the first step.
+  assert.deepEqual(w.task("Go").corrections, []);
+  await until(() => w.state("Go") === "done");
+  assert.deepEqual(w.whats(), ["Goal 1", "Goal 3"]);
+});
+
+test("ASK-6 without its last open step the task is over, and no model is asked", async () => {
+  const w = three({
+    perform: ({ step }) =>
+      step.words === "Goal 3" ? new Promise(() => {}) : {},
+    limits: { settle: 5 },
+  });
+  w.type("Go");
+  await until(() => w.did.length === 3);
+  await w.tasks.submit({ text: "Another", caller: "a script" });
+  await w.cross(3);
+  assert.equal(w.state("Go"), "done");
+  assert.equal(w.plans, 1);
+  await until(() => w.state("Another") !== "queued");
+
+  const all = three({ perform: () => new Promise(() => {}) });
+  all.type("Go");
+  await until(() => all.did.length === 1);
+  for (const n of [3, 2, 1]) await all.cross(n);
+  assert.equal(all.state("Go"), "stopped", "nothing of it was done");
+});
+
+test("ASK-6 the × of the running task ends only that one, and the next begins", async () => {
+  const w = world({ think: () => new Promise(() => {}) });
+  for (const text of ["Go", "Second", "Third"])
+    await w.tasks.submit({ text, caller: "a script" });
+  await until(() => w.questions.length || w.state("Go") === "running");
+  if (w.state("Go") !== "running") w.click("yes");
+  await until(() => w.state("Go") === "running");
+  await w.tasks.stop("button", w.task("Third").id);
+  assert.equal(w.state("Go"), "running");
+  await w.tasks.stop("button", w.task("Go").id);
+  assert.equal(w.state("Go"), "stopped");
+  await until(() => w.state("Second") === "running");
+  assert.equal(w.state("Third"), "stopped");
+});

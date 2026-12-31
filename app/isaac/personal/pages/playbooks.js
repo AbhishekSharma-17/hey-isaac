@@ -1,8 +1,6 @@
 // The list of playbooks. playbook.js is the page of one.
 async function playbooksPage(args) {
   const { list, active, draft } = await ask("playbooks");
-  const recordings = await ask("recordings");
-  const { draft: recording } = recordings;
   if (args?.id === "new") return playbookPage(args.draft ?? newPlaybook());
   const book = args && list.find((b) => b.id === args.id);
   if (book) return playbookPage(book);
@@ -12,7 +10,7 @@ async function playbooksPage(args) {
     [
       b.instructions.trim() ? tr("Instructions") : tr("No instructions yet"),
       plural(b.facts.length, "{n} fact", "{n} facts"),
-      ...(b.recordings.length
+      ...(b.id !== "general" && b.recordings.length
         ? [plural(b.recordings.length, "{n} recording", "{n} recordings")]
         : []),
       ...(b.apps ? [plural(b.apps.length, "{n} app", "{n} apps")] : []),
@@ -62,12 +60,10 @@ async function playbooksPage(args) {
   return {
     title: tr("Playbooks"),
     lead: tr(
-      "A playbook is a job you do often, with its instructions and facts. Say “run” and its name.",
+      "A playbook says how you want one kind of work done, with instructions and facts. Say “run” and its name.",
     ),
     nodes: [
       draft && draftCard(draft),
-      recording && recordingCard(recording),
-      recordingsGroup(general, recordings, list),
       group(
         tr("For everything"),
         tr(

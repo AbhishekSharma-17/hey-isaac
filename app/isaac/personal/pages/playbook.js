@@ -3,10 +3,11 @@
 async function playbookPage(book) {
   const isNew = book.id === "new";
   const isGeneral = book.id === "general";
+  const hasRecordings = !isNew && !isGeneral;
   const [lines, runs, recordings] = await Promise.all([
     ask("connections"),
     isNew ? [] : ask("history", book.id),
-    ask("recordings"),
+    hasRecordings && recordingsGroup(book),
   ]);
   const form = {
     id: book.id,
@@ -165,7 +166,7 @@ async function playbookPage(book) {
             h("p.empty", null, tr("You can add facts after saving.")),
           )
         : factsGroup(book, isGeneral),
-      !isNew && recordingsGroup(book, recordings),
+      recordings,
       !isGeneral &&
         group(
           tr("General memory"),

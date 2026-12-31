@@ -15,8 +15,9 @@ const hurry = 5_000; // to say what it wants
  * folder: Isaac's data folder. messenger: the path of our own hey-isaac.
  * ask(fd): what macOS says about the other end. onCall({ caller, args,
  * onText(listener), onEnd(listener), write(text), end(code) }).
+ * onOwn(args): Isaac started this one itself. It is refused like any other.
  */
-async function openDoor({ folder, messenger, ask, onCall }) {
+async function openDoor({ folder, messenger, ask, onCall, onOwn }) {
   const room = path.join(folder, "door");
   const place = path.join(room, "hey");
   fs.mkdirSync(room, { recursive: true, mode: 0o700 });
@@ -97,7 +98,10 @@ async function openDoor({ folder, messenger, ask, onCall }) {
     const args = JSON.parse(await words);
     if (!Array.isArray(args) || args.some((a) => typeof a !== "string"))
       throw Error("not a list of words");
-    const caller = await who;
+    const caller = await who.catch((error) => {
+      if (error.code === "own") onOwn?.(args);
+      throw error;
+    });
     if (socket.destroyed || socket.isFinished) return;
     onCall({
       caller,

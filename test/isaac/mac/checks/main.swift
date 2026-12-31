@@ -309,6 +309,7 @@ if let screen = NSScreen.screens.first {
 
 checkVault()
 checkSignIn()
+checkWindows()
 
 for w in wrong { print("WRONG: \(w)") }
 print(wrong.isEmpty ? "\(passed) checks passed" : "\(wrong.count) checks failed")

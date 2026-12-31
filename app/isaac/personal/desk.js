@@ -3,7 +3,6 @@
 const { randomUUID } = require("node:crypto");
 const { homedir } = require("node:os");
 const { sep } = require("node:path");
-const { isDeepStrictEqual } = require("node:util");
 const { keyKind } = require("./key-kind");
 const { lacks } = require("./lacks");
 const { receivers } = require("./receivers");
@@ -14,7 +13,7 @@ const { longestName, outline } = require("./draft");
 const { longestText } = require("./index");
 const { loginsDesk } = require("../logins/desk");
 const { recordingDesk } = require("../recordings/desk");
-const { quoted } = require("../outside/claude-code");
+const { quoted } = require("../outside/agents");
 
 // The user chooses these on a page. The rest has its own way or none.
 const onPages = [
@@ -79,8 +78,8 @@ const monthNow = (at) => {
 /**
  * createDesk({ saved, personal, recordings, brains, ear, commands, access, openPage, … }).
  * Left out: ear, commands, logins, outside or macShortcuts() if this computer has none.
- * outside: { state(), messenger, link(claude) }: the door for other programs,
- * the path of hey-isaac and the button for Claude Code at this path.
+ * outside: { state(), messenger, copy(text), agents }: the door for other programs,
+ * the path of hey-isaac, the clipboard, and outside/agents.js.
  * login: whether the computer starts Isaac, see app/login.js.
  * openPage(url) opens the user's browser. chooseFolder() -> a path, or nothing.
  * supports(name): whether this computer can do something of platform.js.
@@ -175,12 +174,19 @@ function createDesk({
     const tools = await commands.tools().catch(() => null);
     return !tools || tools.some((t) => t.name === "claude");
   }
-  /** What the button for Claude Code does, or nothing if there is none here. */
-  async function claudeLink() {
-    const tools = (await commands?.tools()) ?? [];
-    const claude = tools.find((t) => t.name === "claude");
-    return claude && outside.link(claude.path);
+  /** The agents that can be connected, while the door is open for them. */
+  async function openAgents() {
+    if ((await outside?.state()) !== "open")
+      throw Error(tr("Turn on “Let other programs ask Isaac” first."));
+    return outside.agents;
   }
+  /** What any other agent needs to find Isaac, as most of them write it. */
+  const mcpText = () =>
+    JSON.stringify(
+      { mcpServers: { isaac: { command: outside.messenger, args: ["mcp"] } } },
+      null,
+      2,
+    ).replace(/\[\s+"mcp"\s+\]/, '["mcp"]');
   /** A role can't use a service that is gone. It goes back to automatic. */
   async function forgetChoices(id) {
     const without = (choice) =>
@@ -364,7 +370,21 @@ function createDesk({
     },
     removePlaybook: async (id, lossId) =>
       must(await personal.remove(id, lossId)),
-    ...recordingDesk({ recordings, isShut: library.isShut, must }),
+    ...recordingDesk({
+      recordings,
+      isShut: library.isShut,
+      // The runs stay with the playbook they were for, also if a recording moves.
+      lastRuns: () =>
+        Object.fromEntries(
+          personal
+            .playbooks()
+            .flatMap((b) => library.runs(b.id))
+            .filter((run) => run.recording)
+            .sort((a, b) => a.at - b.at)
+            .map((run) => [run.recording, run.at]),
+        ),
+      must,
+    }),
     ...loginsDesk({ logins, tr }),
 
     // ---- Voice and shortcuts
@@ -438,22 +458,24 @@ function createDesk({
     async outside() {
       const state = outside ? await outside.state() : "none";
       if (state !== "open") return { state };
-      const link = await claudeLink().catch(() => null);
       return {
         state,
-        ...(link && { commands: link.shown, replaces: link.replaces }),
+        agents: await outside.agents.list().catch(() => []),
+        config: mcpText(),
         example: `${quoted(outside.messenger)} "do this"`,
       };
     },
-    /** shown: the commands that the user saw. Only exactly those run. */
-    async addToClaudeCode(shown) {
-      if ((await outside?.state()) !== "open")
-        throw Error(tr("Turn on “Let other programs ask Isaac” first."));
-      const link = await claudeLink();
-      if (!link) throw Error(tr("Claude Code isn’t installed."));
-      if (!isDeepStrictEqual(link.shown, shown))
+    /** how: "connect" or "disconnect". seen: the commands that the user saw. Only exactly those run. */
+    async changeAgent(id, how, seen) {
+      const done = await (await openAgents()).change(id, how, seen);
+      if (done.isOld)
         throw Error(tr("Something changed. Close this and open it again."));
-      return link.add();
+      return done;
+    },
+    testAgent: async (id) => (await openAgents()).test(id),
+    async copyForAgents() {
+      await openAgents();
+      await outside.copy(mcpText());
     },
 
     // ---- Privacy

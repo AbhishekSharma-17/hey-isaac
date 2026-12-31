@@ -13,7 +13,8 @@ const AFTER = 30_000; // ms the finished steps of a task stay without an answer
 function stepsNow({ tasks, ended, wanted, now }) {
   if (active(tasks).length) {
     const seen = progress(tasks);
-    return seen.id === wanted ? seen : { ...seen, steps: [] };
+    if (seen.id !== wanted) return { ...seen, steps: [] };
+    return { ...seen, isOpen: true };
   }
   const queue = progress(tasks).queue;
   if (!ended || ended.task.id !== wanted) return { ...progress([]), queue };
@@ -43,6 +44,7 @@ function barView(state) {
     count: now.steps.length
       ? { done: now.done, total: now.steps.length }
       : null,
+    others: now.id ? now.jobs.length + now.queue.length : 0,
     answers: answers.bar().map(({ id, text, notes, endedAt }) => ({
       id,
       text,
@@ -69,7 +71,15 @@ function cardViews(state) {
   const cards = answers.cards();
   const now = stepsNow(state);
   const canPin = cards.filter((c) => c.pinned).length < PINS;
-  const none = { steps: [], jobs: [], queue: [], more: 0, keeps: false };
+  const none = {
+    task: null,
+    steps: [],
+    now: null,
+    jobs: [],
+    queue: [],
+    more: 0,
+    keeps: false,
+  };
   const views = cards.map((a) => ({
     ...none,
     id: keyOf(a.id),
@@ -86,7 +96,9 @@ function cardViews(state) {
   }));
   const isMain = (v) => v.id === mainKey;
   const facts = {
+    task: now.now?.id ?? null, // whose steps can be taken off
     steps: now.steps,
+    now: now.steps.length ? null : now.now, // without a checklist, in one line
     jobs: now.jobs,
     queue: now.queue,
     more: answers.waiting(),
@@ -96,18 +108,30 @@ function cardViews(state) {
   if (views.some(isMain))
     return views.map((v) =>
       isMain(v)
-        ? { ...v, ...facts, look, cost: v.cost || taskCost(now.id) }
+        ? {
+            ...v,
+            ...facts,
+            // An answer to it has the same words as its title.
+            now: facts.now?.label === tidy(v.title) ? null : facts.now,
+            look,
+            cost: v.cost || taskCost(now.id),
+          }
         : v,
     );
-  if (!now.steps.length) return views;
+  if (!now.steps.length && !now.isOpen) return views;
   return [
     ...views,
     {
       ...facts,
+      // Without a checklist its own words are the only line, so they are no title.
+      ...(facts.now && {
+        steps: [{ label: facts.now.label, status: "doing" }],
+        now: null,
+      }),
       id: mainKey,
       answer: null,
       look,
-      title: tidy(now.request),
+      title: facts.now ? "" : tidy(now.request),
       text: "",
       ended: true,
       notes: [],

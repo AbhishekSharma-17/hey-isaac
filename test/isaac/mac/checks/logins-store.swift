@@ -117,6 +117,13 @@ func checkVault() {
         check("the site of \(typed)", VaultRules.site(typed) == site)
     }
     check("several sites", VaultRules.sites("amazon.in, www.amazon.in amazon.in") == ["https://amazon.in", "https://www.amazon.in"] && VaultRules.sites("amazon.in, nonsense") == nil)
+    let known = Login(sites: ["https://www.amazon.in"])
+    check("the same site", VaultRules.fits(known, "https://www.amazon.in") && VaultRules.fits(known, "https://amazon.in") && VaultRules.fits(Login(sites: ["https://amazon.in"]), "https://www.amazon.in"))
+    check("another site", !["https://amazon.in:8443", "https://pay.amazon.in", "https://www.www.amazon.in", "https://wwwamazon.in", "https://amazon.in.evil.example"].contains { VaultRules.fits(known, $0) })
+    for (site, name) in [("https://tealeaf.in", "Tealeaf"), ("https://admin.tealeaf.in", "Tealeaf, admin"), ("https://www.bbc.co.uk", "Bbc"), ("https://co.uk", "Co"), ("https://10.0.0.1", ""), ("https://xn--mnchen-3ya.de", "")] {
+        check("a name for \(site)", VaultRules.name(site) == name && (name.isEmpty || !problem { $0.sites = [site]; $0.label = name }))
+    }
+    check("the page of an extension", Reader.isAddOn("chrome-extension://abc/list.html") && Reader.isAddOn("safari-web-extension://x/y") && !Reader.isAddOn("https://chrome-extension.example/") && !Reader.isAddOn(nil))
     func problem(_ change: (inout Login) -> Void) -> Bool { var l = shop; change(&l); return VaultRules.problem(l) != nil }
     check("a good login", !problem { _ in } && !problem { $0.label = "Miami" ; $0.username = "mi" })
     check("no secret in the name", problem { $0.label = "Shop mia@example.com" } && problem { $0.label = "x " + $0.password } && problem { $0.label = "SHOP.example.com" } && problem { $0.sites = ["https://www.amazon.in"]; $0.label = "amazon.in work" })

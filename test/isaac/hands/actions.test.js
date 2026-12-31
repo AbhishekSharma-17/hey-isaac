@@ -471,6 +471,50 @@ describe("the actions", { concurrency: 64 }, () => {
     assert.equal(secret.did().length, 0);
   });
 
+  /** A chat that is `far` turns of the wheel long and has a clock. */
+  function chat(far, more) {
+    const pointer = async (step) => turn(step);
+    const s = setup({ others: { computer: { pointer } } });
+    let at = 0;
+    const line = (n) => ({
+      ...reply,
+      ref: `l${n}`,
+      name: `Line ${n}`,
+      y: 20 * n + 100,
+    });
+    const turn = (step) => {
+      s.turns.push(step.down);
+      at = Math.min(far, at + 1);
+      const lines = Array.from({ length: 20 }, (_, i) => line(i + at * 5));
+      const clock = { ...reply, ref: "c", name: `${s.turns.length}`, y: 10 };
+      s.mac.change({ controls: [...lines, clock] });
+      more?.(s);
+      return { status: "done", via: "input" };
+    };
+    s.turns = [];
+    return s;
+  }
+  test("ACT-2 scrolls to the top of a long chat in one step, and ends there although a clock ticks", async () => {
+    const s = chat(13);
+    const step = { action: "scroll", input: { to: "top" } };
+    const { status, message } = await s.perform(step);
+    assert.equal(status, "done", message);
+    assert.ok(
+      s.turns.length >= 13 && s.turns.length <= 20,
+      `${s.turns.length}`,
+    );
+    assert.ok(s.turns.every((down) => down === -100));
+  });
+  test("CTL-1 a Pause ends a scroll to the top at once", async () => {
+    const s = chat(1000, (s) => {
+      if (s.turns.length === 4) s.halt();
+    });
+    const step = { action: "scroll", input: { to: "top" } };
+    const { status } = await s.perform(step);
+    assert.notEqual(status, "done");
+    assert.equal(s.turns.length, 4);
+  });
+
   test("ACT-2 scrolls to something out of view, and clicks nothing there", async () => {
     const eyes = { find: { none: "offscreen", ref: "e1" } };
     const s = setup({ controls: [reply], others: { eyes } });

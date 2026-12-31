@@ -26,7 +26,7 @@ enum Callers {
         // Whoever speaks to the door without our messenger may have turned into another program since. A copy of the messenger counts as such.
         guard skipped > 0 else { throw Fault.refused("this is not Isaac's own hey-isaac") }
         // Isaac's own programs may not call Isaac, also not through a shell. JavaScript asks about the others.
-        for p in chain.prefix(skipped) { guard Programs.isStranger(p.pid) else { throw Fault.refused("Isaac may have started this itself") } }
+        for p in chain.prefix(skipped) { guard Programs.isStranger(p.pid) else { throw Fault("own", "Isaac may have started this itself") } }
         let (who, isOpen) = signer(first)
         for p in chain where look(p.pid) != p { throw Fault.failed("the programs changed meanwhile") }
         return ["caller": [

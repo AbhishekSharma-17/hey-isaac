@@ -39,6 +39,7 @@ function progress(tasks) {
   return {
     id: task?.id ?? null,
     request: task?.request ?? "",
+    now: task ? row(task) : null,
     steps:
       steps.length > 1
         ? steps.map(({ id, label, status }) => ({ id, label, status }))

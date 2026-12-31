@@ -32,15 +32,13 @@ function createListening(desk) {
 
   // ---- Holding back while someone speaks (CTL-9)
 
-  /** Speech that goes on right after the request, before anything happened. */
+  /** Speech that goes on right after the request, with a breath in between. */
   const goesOn = (memo, at) =>
     memo.spokenAt != null &&
-    !memo.acted &&
     at >= memo.spokenAt &&
     at - memo.spokenAt < limits.join;
-  const mustWait = (memo, risky) =>
-    speaking.size > 0 &&
-    (risky || [...speaking.values()].some((s) => goesOn(memo, s.at)));
+  // Everything else begins while they still speak, like a person who listens.
+  const mustWait = (risky) => risky && speaking.size > 0;
   const lastSign = () =>
     Math.max(0, ...[...speaking.values()].map((s) => s.sign));
 

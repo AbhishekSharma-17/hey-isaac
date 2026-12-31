@@ -185,8 +185,7 @@ test("REC-4 if its playbook is deleted meanwhile, the draft goes to General and 
   const { draft } = s.recordings.state();
   assert.equal(draft.isHomeless, true);
   const edits = { name: "Bill", purpose: "", steps: draft.steps };
-  const { playbookId } = await s.recordings.save(edits);
-  assert.equal(playbookId, "general");
+  assert.ok((await s.recordings.save(edits)).ok);
   assert.equal(s.personal.recordings()[0].playbookId, "general");
 });
 

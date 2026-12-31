@@ -64,7 +64,7 @@ test("CTL-5 with the real Brains: a correction ends the request to the service",
       if (said.includes("QUESTIONS"))
         return { text: JSON.stringify({ worked: true }) };
       signals.push(signal);
-      if (!/CORRECTION {2}In blue/.test(said))
+      if (!/THEN THEY SAID {2}In blue/.test(said))
         return new Promise((resolve, reject) => {
           signal.addEventListener("abort", () => reject(signal.reason));
         });

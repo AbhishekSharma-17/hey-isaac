@@ -164,6 +164,21 @@ enum VaultRules {
         let site = String(cString: out)
         return site.contains(".") ? site : nil          // "Amazon" alone is a name, not an address
     }
+    /// Exactly this address. Only a “www.” in front makes no difference: nobody but the owner of the one can give out the other.
+    static func fits(_ l: Login, _ site: String) -> Bool {
+        func bare(_ s: String) -> String { s.hasPrefix("https://www.") ? "https://" + s.dropFirst(12) : s }
+        return l.sites.contains { bare($0) == bare(site) }
+    }
+    /// "https://admin.tealeaf.in" -> "Tealeaf, admin": a name to begin with, which isn't the address itself.
+    static func name(_ site: String) -> String {
+        guard let host = URL(string: site)?.host(), !host.contains("xn--"), host.contains(where: \.isLetter) else { return "" }
+        var parts = host.split(separator: ".").map(String.init); if parts.first == "www" { parts.removeFirst() }
+        guard parts.count > 1 else { return "" }
+        parts.removeLast()
+        if parts.count > 1, ["co", "com", "org", "net", "gov", "ac", "edu"].contains(parts.last!) { parts.removeLast() }
+        let main = parts.removeLast()
+        return ([main.prefix(1).uppercased() + main.dropFirst()] + parts.reversed()).joined(separator: ", ")
+    }
     static func sites(_ typed: String) -> [String]? {
         let all = typed.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map { site(String($0)) }
         guard !all.isEmpty, !all.contains(nil) else { return nil }

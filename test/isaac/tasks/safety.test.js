@@ -98,7 +98,7 @@ test("a step’s name never becomes the user’s own words", async () => {
         ? { steps: [{ action: "fill", text: goal, effect: "none" }] }
         : checklist.length && !replan
           ? { text: "Done" }
-          : { plan: [planned("1"), planned("2", [], { goal })] },
+          : { plan: [planned("1"), planned("2", [], { goal }), planned("3")] },
     perform: () => later(10).then(() => ({})),
   });
   w.type("Go");
@@ -109,11 +109,8 @@ test("a step’s name never becomes the user’s own words", async () => {
   assert.equal(w.did[1].origin, "model");
 });
 
-test("CTL-11 “replace”: only if they also say that the old one ends, or it comes back", async () => {
-  for (const [drops, old] of [
-    [true, "stopped"],
-    [false, "waiting"],
-  ]) {
+test("CTL-11 “replace”: the old one ends, however sure the model is that it should", async () => {
+  for (const drops of [true, false]) {
     const w = world({
       think: endless(),
       sorts: { "Open Notes": { kind: "replace", drops, task: "none" } },
@@ -122,7 +119,7 @@ test("CTL-11 “replace”: only if they also say that the old one ends, or it c
     await until(() => w.did.length);
     await w.type("Open Notes");
     await until(() => w.state("Open Notes") === "running");
-    assert.equal(w.state("Go"), old);
+    assert.equal(w.state("Go"), "stopped");
   }
 });
 

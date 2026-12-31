@@ -254,6 +254,22 @@ enum Guard {
         w.layer >= 20 && !isUs(w.pid) && Screens.all().contains { w.frame.insetBy(dx: -1, dy: -1).contains($0.frame) }
             && ["Dock", "WindowServer"].contains(program(w.pid) ?? "WindowServer")
     }
+    private static let glassLock = NSLock()
+    private static var glassKnown: [CGWindowID: (isGlass: Bool, until: Double)] = [:]
+    /// A see-through window of any program that lies over a whole other window. Its picture tells, and that is asked only every few seconds.
+    static func isGlass(_ w: Window, in all: [Window]) -> Bool {
+        guard !isUs(w.pid), let at = all.firstIndex(where: { $0.id == w.id }) else { return false }
+        // Two normal windows of different apps are simply behind each other.
+        let isOver = all[(at + 1)...].contains { $0.layer == 0 && (w.layer > 0 || $0.pid == w.pid) && w.frame.insetBy(dx: -1, dy: -1).contains($0.frame) }
+        guard isOver else { return false }
+        glassLock.lock(); let known = glassKnown[w.id]; glassLock.unlock()
+        if let known, known.until > ticks() { return known.isGlass }
+        let found = Picture.isEmpty(w.id, until: ticks() + 0.6) ?? false
+        glassLock.lock(); defer { glassLock.unlock() }
+        if glassKnown.count > 100 { glassKnown = [:] }
+        glassKnown[w.id] = (found, ticks() + (found ? 3 : 10))
+        return found
+    }
     /// While one notification shows, the Notification Center has a see-through window over the whole screen. Only the part with
     /// its cards hides something. nil: another window, or it did not say for sure, so the whole one counts. No words are read.
     static func cards(_ w: Window) -> CGRect? {
@@ -274,16 +290,17 @@ enum Guard {
     /// Whose window a click at this point would reach.
     static func owner(at p: CGPoint) -> pid_t? {
         let screen = Screens.all().first { $0.frame.contains(p) }?.frame ?? .zero
-        return windows().first { w in
+        let all = windows()
+        return all.first { w in
             guard w.frame.contains(p) else { return false }
             // Isaac's cursor and its marks lie on a window over the whole screen that lets every click through.
             if isUs(w.pid) { return !(w.layer > 0 && w.frame.width >= screen.width && w.frame.height >= screen.height * 0.9) }
             // The window server and the Dock keep see-through windows over the whole screen. The Dock itself is only a part of its one.
-            guard w.layer >= 20, w.frame.insetBy(dx: -1, dy: -1).contains(screen) else { return true }
+            guard w.layer >= 20, w.frame.insetBy(dx: -1, dy: -1).contains(screen) else { return !isGlass(w, in: all) }
             let name = program(w.pid) ?? "WindowServer"
             if name == "Dock" { return dock(w.pid).flatMap { AX.frame($0) }?.contains(p) ?? false }
             if name == "NotificationCenter" { return cards(w)?.contains(p) ?? true }
-            return !glass.contains(name)
+            return !glass.contains(name) && !isGlass(w, in: all)
         }?.pid
     }
 }

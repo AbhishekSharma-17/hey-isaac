@@ -176,7 +176,11 @@ function createFacts({ computer, eyes, mayLeave = async () => true }) {
       now = await readApp(meant);
     }
     // The Dock is there beside every app.
-    if (found?.pid) [now, page] = [await readApp(found.pid), null];
+    if (found?.pid) {
+      now = await readApp(found.pid);
+      const isDock = appKind(String(now.app.bundle ?? ""), null) === "dock";
+      page = isDock ? null : await pageOf(found.pid);
+    }
     const id = String(now.app.bundle ?? now.app.id ?? "");
     const focused =
       now.controls

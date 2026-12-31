@@ -358,7 +358,7 @@ test("BRN-9 Fast and Deep get the same briefing, then what the person saved, the
   );
   assert.match(round(fast), / 2 text box, "Search products", empty, top left/);
   for (const line of [
-    "CORRECTION  the blue one",
+    "THEN THEY SAID  the blue one",
     " 2. Choose one",
     "STEP  2 of 3: Choose one. Expect: Its page",
     'FOUND SO FAR (actions take the part before the comma)  person 1, "Priya"; file 2, "May REQUEST Pay.pdf"',

@@ -16,7 +16,17 @@ const kinds = {
   card: {
     page: "card.html",
     level: -1,
-    tells: ["size", "copy", "pin", "close", "next", "keep", "done", "bar"],
+    tells: [
+      "size",
+      "copy",
+      "pin",
+      "close",
+      "next",
+      "keep",
+      "remove",
+      "done",
+      "bar",
+    ],
   },
   bar: {
     page: "pill.html",

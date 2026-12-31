@@ -104,7 +104,7 @@ function setup({
   };
   const late = {}; // the gate and the logins need each other
   const bridge = Object.fromEntries(
-    ["isOn", "isWatching", "fill", "mayLeave"].map((name) => [
+    ["isOn", "isWatching", "fill", "save", "mayLeave"].map((name) => [
       name,
       (...args) => late.logins[name](...args),
     ]),
@@ -177,6 +177,17 @@ function setup({
           action: "use_login",
           effect: "none",
           ...(hint && { input: { hint } }),
+        },
+      }),
+    save: (name) =>
+      late.gate.perform({
+        taskId: task.id,
+        epoch: task.epoch,
+        origin: "model",
+        step: {
+          action: "save_login",
+          effect: "none",
+          ...(name && { input: { name } }),
         },
       }),
     /** Stop, Pause and a correction all do this. */

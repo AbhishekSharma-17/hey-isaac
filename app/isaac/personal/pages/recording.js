@@ -1,117 +1,14 @@
-// Recordings: the group on the list of playbooks (all of them) and on a playbook's own
-// page, and the page where a list of steps is read, changed and saved. Nothing is saved before the click on Save (REC-4).
-function recordingsGroup(book, { list, canWatch, isOn, isShut }, books) {
-  const mine = books ? list : list.filter((r) => r.playbookId === book.id);
-  const home = ({ playbookId }) =>
-    playbookId !== book.id && books?.find((b) => b.id === playbookId)?.name;
-  const row = (one) => {
-    const { id, name, steps, inputs } = one;
-    const asks = inputs.map((i) => i.label).join(", ");
-    const about = (text) => ({ "aria-label": tr(text, { name }) });
-    return line(
-      name,
-      [
-        home(one),
-        plural(steps.length, "{n} step", "{n} steps"),
-        asks && tr("asks for {list}", { list: asks }),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      btn(
-        "sec.sm",
-        tr("Edit"),
-        async () => {
-          await ask("editRecording", id);
-          await go("recording");
-        },
-        about("Edit {name}"),
-      ),
-      btn(
-        "sec.sm",
-        tr("Delete…"),
-        async () => {
-          if (await lose((lossId) => ask("removeRecording", id, lossId)))
-            await redraw();
-        },
-        about("Delete {name}"),
-      ),
-      does(
-        "sec.sm",
-        tr("Run"),
-        async () => {
-          await ask("runRecording", id);
-          notice(tr("“{name}” is running.", { name }), "ok");
-        },
-        about("Run {name}"),
-      ),
-    );
-  };
-  // Recording never begins by itself (REC-1).
-  const record = btn("sec", tr("Record"), async (event) => {
-    if (!event.isTrusted) return;
-    await ask("startRecording", book.id);
-    notice(
-      tr(
-        "Isaac is recording. Do the job once, then click Finish in the red sign.",
-      ),
-    );
-  });
-  record.disabled = isOn;
-  return group(
-    tr("Recordings"),
-    canWatch
-      ? tr("Do the job once, and Isaac repeats it. Say “run” and its name.")
-      : tr(
-          "Isaac can’t watch what you do on this computer. When it has done a task itself, click “Save the steps” on its card.",
-        ),
-    ...mine.map(row),
-    !mine.length && h("p.empty", null, tr("None yet.")),
-    isShut &&
-      h(
-        "p.note",
-        null,
-        tr(
-          "The system’s key store is locked, so saved recordings can’t be read.",
-        ),
-      ),
-    canWatch && h(".after", null, record),
-  );
-}
-
-/** On the list of playbooks, while a recording waits for Save. */
-const recordingCard = (draft) =>
-  h(
-    "section.offer",
-    { "aria-labelledby": "recording-offer" },
-    h(
-      "div",
-      null,
-      h("h2", { id: "recording-offer" }, tr("This recording isn’t saved yet")),
-      h(
-        "p",
-        { dir: "auto" },
-        draft.name || plural(draft.steps.length, "{n} step", "{n} steps"),
-      ),
-    ),
-    h(
-      ".two",
-      null,
-      btn("sec", tr("Throw away"), async () => {
-        await ask("dropRecording");
-        await redraw();
-      }),
-      btn("pri", tr("Look at it"), () => go("recording")),
-    ),
-  );
-
+// The page where a list of steps is read, changed and saved. Nothing is saved before the
+// click on Save (REC-4).
 async function recordingPage() {
   const { draft } = await ask("recordings");
-  const back = (id) =>
-    round("", tr("All playbooks"), "back", () => go("playbooks", id && { id }));
+  const before = round("", tr("All recordings"), "back", () =>
+    go("recordings"),
+  );
   if (!draft)
     return {
       title: tr("Recording"),
-      before: back(),
+      before,
       nodes: [group(null, null, h("p.empty", null, tr("Nothing to save.")))],
     };
   const writer = draft.isNew ? await ask("recordingWriter") : null;
@@ -128,8 +25,8 @@ async function recordingPage() {
       }),
     ),
   };
-  const before = JSON.stringify(form);
-  const isChanged = () => JSON.stringify(form) !== before;
+  const first = JSON.stringify(form);
+  const isChanged = () => JSON.stringify(form) !== first;
 
   const name = input({
     value: form.name,
@@ -274,16 +171,15 @@ async function recordingPage() {
       name.focus();
       return notice(tr("Give it a name first."), "warn");
     }
-    const { playbookId } = await ask("saveRecording", form);
+    await ask("saveRecording", form);
     isUnsaved = () => false;
-    await go("playbooks", { id: playbookId });
+    await go("recordings");
     notice(tr("Saved. Say “run {name}”.", { name: name.value.trim() }), "ok");
   });
-  const home = draft.isHomeless ? undefined : draft.playbookId;
   const drop = btn("sec", tr("Throw away"), async () => {
     await ask("dropRecording");
     isUnsaved = () => false;
-    await go("playbooks", home && { id: home });
+    await go("recordings");
   });
 
   return {
@@ -291,7 +187,7 @@ async function recordingPage() {
     lead: tr(
       "Read the steps and change what you like. A saved recording allows nothing: Isaac still asks before it sends, pays or deletes.",
     ),
-    before: back(home),
+    before,
     tools: save,
     isChanged,
     nodes: [
@@ -299,7 +195,7 @@ async function recordingPage() {
         h(
           "p.note",
           null,
-          tr("Its playbook was deleted, so it will be saved in General."),
+          tr("Its playbook was deleted, so it will belong to “Everywhere”."),
         ),
       writer &&
         group(

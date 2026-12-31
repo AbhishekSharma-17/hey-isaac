@@ -1,7 +1,7 @@
 // The loop of one task: look, ask a model, hand each step to the gate, check
 // what came of it. After every wait it asks if it still counts. Once a task was
 // halted, its old loop does nothing more, whatever still arrives.
-const { inWords } = require("../parts");
+const { inWords, isUnknown } = require("../parts");
 const { bounded, quietly } = require("./time");
 const { past } = require("./book");
 const list = require("./checklist");
@@ -12,6 +12,8 @@ const { seenAfter } = require("./trail");
 const { isJob } = require("./size");
 const { atLeast } = require("../recordings/effects");
 const { holds } = require("../recordings/replay");
+const { sameApp } = require("../hands/which-app");
+const { plain } = require("./control");
 
 // What one round tells the next
 const DEAD = "dead"; // halted, finished or paused meanwhile
@@ -61,6 +63,8 @@ function namedBrowser(words) {
 
 // These often work a moment later, so nobody is bothered with the first two.
 const passes = ["slow", "offline", "busy", "failed", "unreadable"];
+const presses = new Set(["button", "link", "menu item", "tab"]);
+const MISTAKES = 2; // of Isaac itself in one task, before it pauses
 const QUICK = 4; // rounds of the quick model. Then the job was larger than it looked
 
 function createWorker(desk) {
@@ -81,7 +85,14 @@ function createWorker(desk) {
     try {
       await loop(run);
     } catch (error) {
-      pause(run, inWords(error));
+      const why = inWords(error);
+      if (!alive(run)) return;
+      const memo = book.memo(run.id);
+      memo.broken = (memo.broken ?? 0) + 1;
+      if (!isUnknown(error) || memo.broken > MISTAKES) return pause(run, why);
+      // The person can do nothing about it. The same as “carry on”.
+      desk.halt(run.id, {});
+      desk.run(run.id);
     }
   }
 
@@ -225,15 +236,18 @@ function createWorker(desk) {
 
     // Until something has happened, or a pause would do it twice.
     if (memo.phrase && !target && !replan && !memo.acted) {
-      const { step, was } = memo.phrase;
-      const got = await stepper.act(run, [step], null, null);
+      const { was, wish } = memo.phrase;
+      const { step, view } = wish ? await meant(run, wish) : memo.phrase;
       if (!alive(run)) return DEAD;
-      if (got.end) return got.end;
-      if (got.ok) {
-        desk.phrases.completed(was);
-        return { ok: true };
+      const got = step && (await stepper.act(run, [step], view, null));
+      if (!alive(run)) return DEAD;
+      if (got?.end) return got.end;
+      if (got?.ok) {
+        if (was) desk.phrases.completed(was);
+        if (!memo.replan && !wish?.goesOn) return { ok: true };
       }
-      note = got.note; // the model's turn
+      note = got?.note; // the model's turn. Or they went on speaking
+      if (!step) ahead = view;
     }
 
     for (let round = 0; round < limits.rounds; round++) {
@@ -409,6 +423,30 @@ function createWorker(desk) {
     return { why: memo.trouble ?? note ?? "It took too many steps" };
   }
 
+  /** “Click OK”: the step, if exactly one thing has that name. Else only the view. */
+  async function meant(run, { press, open, quit, save }) {
+    if (save) return { step: { action: "save_login", effect: "none" } };
+    if (!press) {
+      const all = await quietly(() => desk.computer.apps.list());
+      const app = sameApp(open ?? quit, all ?? []);
+      const action = open ? "open_app" : "quit_app";
+      if (!app || (quit && !app.pid)) return {};
+      return { step: { action, input: { app: app.name }, effect: "none" } };
+    }
+    const view = await look(run);
+    const named = (view?.controls ?? []).filter(
+      (c) => plain(c.name) === plain(press) && !c.state?.disabled,
+    );
+    const buttons = named.filter((c) => presses.has(c.role));
+    const [one, ...more] = buttons.length ? buttons : named;
+    if (!one || more.length || view.held) return { view };
+    const { ref, name } = one;
+    return {
+      step: { action: "press", ref, words: name, effect: "none" },
+      view,
+    };
+  }
+
   /** The task waits for the person's answer, and others may have the screen. */
   function ask(run, text) {
     desk.leave(run.id);
@@ -538,7 +576,7 @@ function createWorker(desk) {
       taskId: id,
       epoch,
       request: task.request,
-      corrections: task.corrections,
+      corrections: [...memo.gone.map((g) => g.text), ...task.corrections],
       words: book.words(id),
       view: seen,
       ...(view?.held && { held: view.message }),
@@ -581,8 +619,9 @@ function createWorker(desk) {
       return reply;
     } catch (error) {
       memo.lost = (memo.lost ?? 0) + 1;
-      if (!passes.includes(error?.code) || memo.lost > 2 || !alive(run))
-        return pause(run, inWords(error));
+      const why = inWords(error);
+      const mayPass = passes.includes(error?.code) || isUnknown(error);
+      if (!mayPass || memo.lost > 2 || !alive(run)) return pause(run, why);
       await desk.wait(limits.retry);
       return alive(run) ? { usage: { role: "fast" }, isOld: true } : null;
     } finally {
@@ -623,7 +662,7 @@ function createWorker(desk) {
       .replace(/\s+/g, " "); // a name on the screen can't start a new part
   }
 
-  return { work, late: stepper.late };
+  return { work, end, late: stepper.late };
 }
 
 module.exports = { createWorker };

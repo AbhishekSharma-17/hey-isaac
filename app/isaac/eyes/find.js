@@ -70,7 +70,7 @@ function createFinder({ computer, sight, changed, newest }) {
   /** A control from the picture, at the place where it is now. */
   async function byControl(control, frame, use, loose) {
     if (control.pid) {
-      // Something in the Dock. The mouse finds out by itself if anything is on top.
+      // In the Dock or in another window. The mouse finds out by itself if anything is on top.
       const box = await computer.frame(control.ref);
       const { ref, name, pid } = control;
       return found(frame, box, "element", { ref, name, pid });

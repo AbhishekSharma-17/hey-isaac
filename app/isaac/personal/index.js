@@ -174,8 +174,8 @@ function createPersonal({
 
   const recordings = () =>
     library.list().flatMap(({ id }) => library.recordings(id));
-  function saveRecording(recording) {
-    const { id, name, playbookId } = check("Recording", recording);
+  /** Why this recording can't be in its playbook under its name. */
+  function clash({ id, name, playbookId }) {
     bookOf(playbookId);
     const others = recordings().filter((r) => r.id !== id);
     // One name means one thing, or “run Invoices” could be two.
@@ -189,7 +189,21 @@ function createPersonal({
       return {
         error: tr("There is already a playbook or a recording with this name."),
       };
+  }
+  function saveRecording(recording) {
+    const problem = clash(check("Recording", recording));
+    if (problem) return problem;
     library.saveRecording(recording);
+    changed();
+    return { ok: true };
+  }
+  function moveRecording(id, playbookId) {
+    const one = recordings().find((r) => r.id === id);
+    if (!one) return { error: tr("This recording is gone.") };
+    if (one.playbookId === playbookId) return { ok: true };
+    const problem = clash({ ...one, playbookId });
+    if (problem) return problem;
+    library.moveRecording(one.playbookId, id, playbookId);
     changed();
     return { ok: true };
   }
@@ -360,6 +374,7 @@ function createPersonal({
     remove: safely(remove),
     recordings,
     saveRecording: safely(saveRecording),
+    moveRecording: safely(moveRecording),
     removeRecording: safely(removeRecording),
     propose: async (final, scope) => propose(final, scope),
     remember: safely(remember),

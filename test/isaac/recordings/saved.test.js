@@ -137,3 +137,83 @@ test("REC-9 one playbook has no two recordings whose names sound the same", asyn
   assert.deepEqual(await personal.saveRecording(other), { ok: true });
   assert.deepEqual(await personal.saveRecording(recording()), { ok: true });
 });
+
+const inFolder = (folder, playbookId) =>
+  filesIn(join(folder, "playbooks", playbookId)).filter((f) =>
+    f.includes("0000000a"),
+  );
+
+test("REC-9 a moved recording keeps what it is, and is only in its new place", async (t) => {
+  const { personal, book, again, folder } = start(t);
+  const { id } = await book({ name: "Bills" });
+  await personal.saveRecording(recording());
+  assert.deepEqual(await personal.moveRecording("r-0000000a", id), {
+    ok: true,
+  });
+  for (const now of [personal, again().personal]) {
+    assert.deepEqual(now.recordings(), [recording({ playbookId: id })]);
+    const [everywhere, bills] = now.playbooks();
+    assert.deepEqual(everywhere.recordings, []);
+    assert.deepEqual(bills.recordings, ["r-0000000a"]);
+  }
+  assert.deepEqual(inFolder(folder, "general"), []);
+  const { error } = await personal.moveRecording("r-0000000a", "p-00000000");
+  assert.ok(error);
+  assert.ok((await personal.moveRecording("r-0000000b", id)).error);
+  // Two of one playbook can't sound the same.
+  const twin = recording({ id: "r-0000000b", name: "Invoice." });
+  assert.deepEqual(await personal.saveRecording(twin), { ok: true });
+  assert.match(
+    (await personal.moveRecording("r-0000000b", id)).error,
+    /this name/,
+  );
+  assert.equal(again().personal.recordings().length, 2);
+});
+
+test("REC-9 a move that is cut off anywhere loses nothing", async (t) => {
+  const { personal, book, again, folder } = start(t);
+  const { id } = await book({ name: "Bills" });
+  await personal.saveRecording(recording());
+  // The new place can't be written.
+  const to = join(folder, "playbooks", id, "recordings");
+  fs.writeFileSync(to, "");
+  assert.ok((await personal.moveRecording("r-0000000a", id)).error);
+  assert.deepEqual(personal.recordings(), [recording()]);
+  fs.rmSync(to);
+  assert.deepEqual(again().personal.recordings(), [recording()]);
+
+  // Isaac ended before the old one was deleted.
+  const from = join(folder, "playbooks", "general", "recordings");
+  const kept = join(folder, "kept");
+  fs.cpSync(from, kept, { recursive: true });
+  await personal.moveRecording("r-0000000a", id);
+  fs.cpSync(kept, from, { recursive: true });
+  const moved = [recording({ playbookId: id })];
+  assert.equal(inFolder(folder, "general").length, 2);
+  const { personal: next, saved } = again();
+  assert.deepEqual(next.recordings(), moved);
+  assert.deepEqual(saved.files.problems, []);
+  assert.deepEqual(inFolder(folder, "general"), []);
+
+  // One that couldn't be deleted doesn't come back after the new one is gone.
+  fs.cpSync(kept, from, { recursive: true });
+  const { loss } = await next.removeRecording("r-0000000a");
+  await next.removeRecording("r-0000000a", loss.lossId);
+  assert.deepEqual(again().personal.recordings(), []);
+});
+
+test("REC-9 a recording that an older Isaac saved is still there and can be moved", async (t) => {
+  const { personal, book, again, folder } = start(t);
+  const { id } = await book({ name: "Bills" });
+  await personal.saveRecording(recording());
+  for (const file of inFolder(folder, "general")) {
+    const { sealed } = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ sealed }));
+  }
+  const { personal: next } = again();
+  assert.deepEqual(next.recordings(), [recording()]);
+  await next.moveRecording("r-0000000a", id);
+  assert.deepEqual(again().personal.recordings(), [
+    recording({ playbookId: id }),
+  ]);
+});

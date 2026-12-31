@@ -31,13 +31,13 @@ const tick = () => new Promise(setImmediate);
 function setup({ on = false, answer, opening = async () => {}, real } = {}) {
   let isOn = on;
   const doors = []; // every door that was opened: { onCall, isClosed }
-  const open = async ({ onCall }) => {
+  const open = async ({ onCall, onOwn }) => {
     await opening(doors.length);
     assert.ok(
       doors.every((d) => d.isClosed),
       "two doors at once",
     );
-    const door = { onCall, isClosed: false };
+    const door = { onCall, onOwn, isClosed: false };
     doors.push(door);
     return () => (door.isClosed = true);
   };
@@ -171,6 +171,18 @@ test("OUT-8 “for today” ends with the switch", async () => {
   await w.doorway.state();
   await w.call(w.doors[1], "three").code;
   assert.equal(w.asked(), 2);
+});
+
+test("OUT-9 the door tells Settings about what Isaac started itself, while it wants to know", async () => {
+  const w = setup({ on: true });
+  await w.doorway.state();
+  const heard = [];
+  const off = w.doorway.onOwn((args) => heard.push(args));
+  w.doors[0].onOwn(["mcp"]);
+  off();
+  w.doors[0].onOwn(["mcp"]);
+  assert.deepEqual(heard, [["mcp"]]);
+  assert.equal(w.asked() + w.submitted(), 0);
 });
 
 test("OUT-8 off or quit while the door is still opening closes it as soon as it is there", async () => {

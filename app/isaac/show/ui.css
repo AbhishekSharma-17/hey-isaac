@@ -450,7 +450,7 @@ button.ln:disabled {
 }
 /* It went wrong, or it worked: a small sign, and words that stay quiet. */
 .tip:is(.warn, .ok):not(:empty)::before,
-.ln small.warn::before,
+.ln small:is(.warn, .ok)::before,
 .why::before,
 #why::before,
 #trouble::before {
@@ -466,7 +466,8 @@ button.ln:disabled {
   vertical-align: 0.08em;
   width: 1.3em;
 }
-.tip.ok:not(:empty)::before {
+.tip.ok:not(:empty)::before,
+.ln small.ok::before {
   background: var(--color-ok);
   content: "✓" / "";
 }

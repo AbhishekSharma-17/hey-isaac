@@ -112,6 +112,79 @@ module.exports = {
     }
   },
 
+  async "ASK-6 the × takes one thing off the list, by mouse and by keyboard"(
+    stage,
+  ) {
+    const s = stage({ answers: { tasks: { edit: { ok: true }, stop: true } } });
+    const long = "Open the chat with Priya and her very long name ".repeat(3);
+    const all = steps(
+      ["Find it", "done"],
+      [long, "doing"],
+      ["Send it", "todo"],
+    );
+    const list = (steps, ...more) =>
+      s.tasks.tell("change", [task({ steps }), ...more]);
+    const waits = task({ id: "t2", request: long, state: "queued" });
+    list(all, waits);
+    say(s, "working", "Opening Mail");
+    const bar = await openBar(s);
+    await until(() => run(bar, `!!document.querySelector(".count")`));
+    await run(bar, `document.querySelector(".count").click()`);
+    const card = await until(() => s.last("card"));
+    await until(() => card.win.isVisible());
+    const names = () =>
+      run(
+        card,
+        `[...document.querySelectorAll(".off")].map((n) => n.ariaLabel)`,
+      );
+    await until(async () => (await names()).length === 3);
+    assert.ok((await names())[1] === "Remove: Send it");
+    // Beside the words, never on them, and inside the card.
+    const isFree = `[...document.querySelectorAll(".off")].every((n) => { const [a, b, c] = [n, n.parentNode.querySelector("span[dir]"), document.getElementById("card")].map((x) => x.getBoundingClientRect()); return a.left >= b.right && a.right <= c.right && a.width >= 20 && n.checkVisibility(); })`;
+    assert.equal(await run(card, isFree), true);
+    await run(
+      card,
+      `window.told = []; document.addEventListener("click", () => told.push("click"))`,
+    );
+    const at = await run(
+      card,
+      `(({ x, y, width, height }) => ({ x: Math.round(x + width / 2), y: Math.round(y + height / 2) }))(document.querySelectorAll(".off")[1].getBoundingClientRect())`,
+    );
+    for (const type of ["mouseDown", "mouseUp"])
+      card.contents.sendInputEvent({
+        type,
+        ...at,
+        button: "left",
+        clickCount: 1,
+      });
+    const told = () =>
+      s.tasks.calls.filter(([f]) => ["edit", "stop"].includes(f));
+    await until(() => told().length === 1);
+    assert.deepEqual(told()[0], ["edit", "task-1", { remove: "s2" }]);
+    assert.deepEqual(await run(card, `told`), [], "not the click of the card");
+    // The keyboard goes on to the next one that is left.
+    await run(card, `document.querySelector(".off").focus()`);
+    list([all[0], { ...all[2], status: "doing" }], waits);
+    await until(async () => (await names()).length === 2);
+    assert.equal(
+      await run(card, `document.activeElement.ariaLabel`),
+      "Remove: Send it",
+    );
+    await run(card, `document.querySelector("#queue .off").focus()`);
+    press(card, "Enter");
+    await until(() => told().length === 2);
+    assert.deepEqual(told()[1], ["stop", "button", "t2"]);
+    list([all[0], { ...all[2], status: "doing" }]);
+    await until(async () => (await names()).length === 1);
+    // Without a checklist the task itself has one, and it stops the task.
+    list([]);
+    const own = "Remove: Send the June report to Priya";
+    await until(async () => (await names()).join() === own);
+    await run(card, `document.querySelector("#steps .off").click()`);
+    await until(() => told().length === 3);
+    assert.deepEqual(told()[2], ["stop", "button", "task-1"]);
+  },
+
   async "SET-5 F6 goes to the answer and back, and Esc closes it"(stage) {
     const s = stage();
     tell(s, "a", LONG);

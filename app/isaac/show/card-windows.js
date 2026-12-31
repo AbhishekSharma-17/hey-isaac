@@ -8,7 +8,7 @@ const START = { width: WIDTH, height: 120 };
 /**
  * avoid(): what a new card must not cover, in points of the screen.
  * marks(): the part of it that a card has to make room for later as well.
- * act: copy, pin, close, next, keep, bar, each with the id of the card.
+ * act: copy, pin, close, next, keep, remove, bar, each with the id of the card.
  */
 function createCards({ openWindow, screen, avoid, marks, marked, act }) {
   const open = new Map(); // id -> { win, view, placed, wasMoved, keyboard }
@@ -77,6 +77,7 @@ function createCards({ openWindow, screen, avoid, marks, marked, act }) {
         close: to("close"),
         next: to("next"),
         keep: to("keep"),
+        remove: to("remove"),
         bar: to("bar"),
         done: () => card.win.giveBack(),
       },

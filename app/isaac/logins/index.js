@@ -17,9 +17,21 @@ const LIMITS = {
   nextPage: 20_000,
   again: 250, // between two looks for that page
   watched: 2 * MINUTE, // after a fill
+  typing: 4 * MINUTE, // of a new login into its window. Tasks waits a little longer
+  glance: 500, // is that window closed, or the task over?
 };
 const mostPicks = 30;
 const windows = ["add", "list", "setup", "move"];
+/** What was in the way of filling in, as the library calls it. */
+const whys = [
+  "name_box_covered",
+  "name_not_in",
+  "no_password_box",
+  "no_return",
+  "page_changed",
+  "password_box_covered",
+  "password_not_in",
+];
 /** Errors of the library that say something. All else about them stays unsaid. */
 const codes = ["locked", "stale", "stopped", "not_emptied", "timeout"];
 
@@ -42,6 +54,31 @@ const closed = (tr) => ({
   ),
   locked: tr("Your logins are locked. Say carry on to try again."),
 });
+
+/** Why this page can't be filled in. Without these words nobody knows what to do. */
+const unfit = (tr, site) => ({
+  no_browser: tr(
+    "I fill in logins only in Safari, Chrome and Dia. Please sign in, then say carry on.",
+  ),
+  no_box: tr(
+    "I don’t see one clear place for a username and password here. Click into the username box, then say carry on.",
+  ),
+  not_secure: tr(
+    "This page isn’t protected (https), so I don’t fill in a password here. Please sign in, then say carry on.",
+  ),
+  in_a_frame: tr(
+    "The sign-in on this page belongs to another website, so I don’t fill it in. Please sign in, then say carry on.",
+  ),
+  cannot_check: site
+    ? tr(
+        "I couldn’t read the sign-in page of {site}. Click into the username box, then say carry on.",
+        { site: nameOf(site) },
+      )
+    : tr(
+        "I couldn’t read this sign-in page. Click into the username box, then say carry on.",
+      ),
+});
+const nameOf = (site) => site.replace("https://", "");
 
 /** The hint only sorts. All that fit are still there. */
 function sorted(logins, hint) {
@@ -133,8 +170,8 @@ function createLogins({
   // ---- One sign-in
 
   /** { pageId, windowId, site, asks }, or null if this page can't be filled. */
-  async function pageNow() {
-    const page = await call("page");
+  const pageNow = async () => fillable(await call("page"));
+  function fillable(page) {
     const url = webAddress(page?.site);
     const { pageId, windowId, asks } = page ?? {};
     const isWhole =
@@ -191,7 +228,8 @@ function createLogins({
   /** The yes is for this login on this very page, and only for a while. */
   async function fillPage({ login, page: { pageId }, until }, go) {
     const page = await go(pageNow);
-    if (page?.pageId !== pageId || now() > until) return "needs_user";
+    if (page?.pageId !== pageId || now() > until)
+      return { result: "needs_user", why: "page_changed" };
     watchedUntil = Infinity;
     try {
       return await go(() =>
@@ -216,8 +254,13 @@ function createLogins({
   }
 
   async function signIn(hint, task, go) {
-    const page = await go(pageNow);
-    if (!page) return { result: "needs_user" };
+    const front = await go(() => call("page"));
+    const page = fillable(front);
+    if (!page) {
+      const why = front?.refused;
+      const says = unfit(tr, webAddress(front?.site)?.origin)[why];
+      return { result: "needs_user", ...(says && { says, why }) };
+    }
     const { place, keychain, ways, broken, locked: isLocked } = await go(look);
     // With the chip's key gone the master password still opens the store.
     const canOpen =
@@ -235,8 +278,19 @@ function createLogins({
       if ((await go(pageNow))?.pageId !== page.pageId)
         return { result: "needs_user" };
     }
-    const fitting = sorted(await go(() => matches(page)), hint);
-    if (!fitting.length) return { result: "no_match" };
+    let fitting = await go(() => matches(page));
+    // Like a browser: a login that isn't there yet can be typed in right now.
+    if (!fitting.length && !task.caller && (await add(page, go, task)))
+      fitting = await go(() => matches(page));
+    fitting = sorted(fitting, hint);
+    if (!fitting.length)
+      return {
+        result: "no_match",
+        says: tr(
+          "I have no saved login for {site}. Please sign in, then say carry on.",
+          { site: nameOf(page.site) },
+        ),
+      };
     if (fitting.length > mostPicks)
       return {
         result: "needs_user",
@@ -248,10 +302,11 @@ function createLogins({
     let yes = await ask(fitting, page, task);
     if (!yes) return declined(task);
 
-    let result = await fillPage(yes, go);
+    let { result, why } = await fillPage(yes, go);
     if (result === "next_page") {
       const next = await nextPage(go);
-      if (next?.windowId !== page.windowId) return { result: "needs_user" };
+      if (next?.windowId !== page.windowId)
+        return { result: "needs_user", why: "no_second_page" };
       const until = yes.answeredAt + limits.wholeSignIn;
       yes = { ...yes, page: next, until };
       if (next.site !== page.site) {
@@ -262,7 +317,7 @@ function createLogins({
         yes = await ask(same, next, task);
         if (!yes) return declined(task);
       }
-      result = await fillPage(yes, go);
+      ({ result, why } = await fillPage(yes, go));
     }
     // Only one Return for the username, so a second “next page” is the user's.
     if (result === "next_page") return { result: "needs_user" };
@@ -271,7 +326,44 @@ function createLogins({
     return {
       result,
       ...(result === "filled" && { label: yes.login.label }),
+      ...(whys.includes(why) && { why }),
     };
+  }
+
+  /**
+   * The computer's own window for a new login, with name and address filled in. True
+   * once the user saved it. It stays open if the task ends or they take their time.
+   */
+  async function add({ site, name }, go, { isOver = () => false } = {}) {
+    const known = { ...(site && { site }), ...(name && { name }) };
+    const closed = await go(() => ({
+      end: computer.logins.window("add", known).then(
+        (answer) => ({ saved: answer?.saved === true }),
+        () => ({ saved: false }),
+      ),
+    }));
+    stuck = null;
+    const until = now() + limits.typing;
+    while (now() < until && !isOver()) {
+      const end = await Promise.race([closed.end, later(limits.glance)]);
+      if (end) return end.saved;
+    }
+    return false;
+  }
+
+  /** “Save this in the vault”. */
+  async function save({ name }, { other, isOver }) {
+    if (!isOn())
+      return {
+        saved: false,
+        says: tr(
+          "Saving logins is off. You can switch it on in Settings, under Passwords.",
+        ),
+      };
+    const page = await other(() => call("page").catch(() => null));
+    const site = webAddress(page?.site)?.origin;
+    const saved = await add({ site, name }, other, { isOver });
+    return { saved };
   }
 
   async function fill({ hint, ...task }, { other }) {
@@ -308,6 +400,7 @@ function createLogins({
     isOn,
     isWatching: () => now() < watchedUntil,
     fill,
+    save,
     async state(again) {
       if (stuck && !again && last) return last;
       stuck = null;

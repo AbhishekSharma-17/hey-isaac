@@ -10,7 +10,7 @@ const kinds = {
   correct: "Changes or takes back part of a task, also of a waiting one",
   add: "One more thing for the same task",
   queue: "A separate job for afterwards",
-  first: "Something small right now, in between. The running task then goes on",
+  first: "Something else right now, instead of what is going on or in between",
   replace:
     "They no longer want the running task, and want something else done instead",
   question: "Wants an answer. The task goes on",
@@ -170,8 +170,7 @@ async function sort(brains, { says, tasks, asked, talk }, limit) {
     uses: taskAt("uses"),
     size: pick("size"),
   };
-  // Two questions must agree that a task ends. Otherwise the new one goes first, and
-  // the old one comes back.
+  // Two questions must agree that a task ends for good. Otherwise “carry on” brings it back.
   if (kind === "replace" && !sorted.drops)
     return { ...sorted, kind: "first", task: undefined };
   return sorted;

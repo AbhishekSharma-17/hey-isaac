@@ -69,7 +69,7 @@ function losses(library, tr, keysOf) {
       return {
         title: tr("Delete the recording “{name}”?", { name }),
         lines: steps.map((s, i) => `${i + 1}. ${s.label}`),
-        keeps: [tr("The playbook it belongs to")],
+        keeps: [tr("Your playbooks and the other recordings")],
         content: one,
       };
     },

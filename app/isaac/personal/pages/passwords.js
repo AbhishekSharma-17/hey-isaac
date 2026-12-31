@@ -3,11 +3,16 @@
 // those stand in the locked store and change only there (PWD-2, PWD-13).
 
 /** Opens one of the computer's own windows, and shows what changed once it is closed. */
-const opensWindow = (which, text, kind = "sec.sm") =>
-  does(kind, text, async () => {
-    await ask("openLogins", which);
-    await redraw();
-  });
+const opensWindow = (which, text, props) =>
+  does(
+    "sec.sm",
+    text,
+    async () => {
+      await ask("openLogins", which);
+      await redraw();
+    },
+    props,
+  );
 
 /** What is wrong, and the one button that helps. */
 function trouble({ broken, ways }) {
@@ -176,18 +181,29 @@ async function passwordsPage() {
           isReady && state.broken && trouble(state),
           isReady && !state.broken && lockLine(state),
           isReady &&
-            h(
-              ".after",
-              null,
-              opensWindow("add", tr("Add a login…"), "sec"),
-              opensWindow("list", tr("Show and change…"), "sec"),
+            line(
+              tr("Add a login"),
+              tr("The website, your username and your password."),
+              opensWindow("add", tr("Add…"), {
+                "aria-label": tr("Add a login"),
+              }),
+            ),
+          isReady &&
+            line(
+              tr("All your logins"),
+              tr(
+                "See, change or delete them, and choose how often Touch ID is asked for.",
+              ),
+              opensWindow("list", tr("Show…"), {
+                "aria-label": tr("Show all your logins"),
+              }),
             ),
           isReady &&
             h(
               "p.note",
               null,
               tr(
-                "These open a window of your computer. How often it asks for Touch ID is set there too.",
+                "Both open a window of your computer. This page never sees your logins.",
               ),
             ),
         ),

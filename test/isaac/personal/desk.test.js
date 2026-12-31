@@ -329,27 +329,34 @@ test("CAL-6 who was set up before gets Listen only with a microphone that is all
   }
 });
 
-test("OUT-2 the desk names Claude Code only while the door is open, also with commands off", async (t) => {
-  const { desk, claude, commands } = world(t);
+test("OUT-2 the desk names other agents only while the door is open, and changes one only as the user saw it", async (t) => {
+  const { desk, agents } = world(t);
   assert.deepEqual(await desk.outside(), { state: "off" });
-  await assert.rejects(desk.addToClaudeCode(), /Turn on/);
+  for (const call of [
+    () => desk.changeAgent("codex", "connect", []),
+    () => desk.testAgent("codex"),
+    () => desk.copyForAgents(),
+  ])
+    await assert.rejects(call, /Turn on/);
   await desk.set("outside", true);
   const found = await desk.outside();
   assert.equal(found.state, "open");
-  assert.match(found.commands[0], /claude mcp add --scope user isaac -- /);
-  assert.equal(found.replaces, null);
   assert.match(found.example, /hey-isaac "do this"$/);
+  assert.match(found.config, /"args": \["mcp"\]/);
+  const { isaac } = JSON.parse(found.config).mcpServers;
+  assert.match(isaac.command, /hey-isaac$/);
+  await desk.copyForAgents();
+  assert.deepEqual(agents.copied, [found.config]);
+  const [, codex] = found.agents;
   // Only what the user saw.
-  await assert.rejects(desk.addToClaudeCode(["else"]), /changed/);
-  assert.equal(claude.added, 0);
-  assert.deepEqual(await desk.addToClaudeCode(found.commands), {
-    ok: true,
-    hasGuide: true,
-  });
-  assert.equal(claude.added, 1);
-  commands.next("tools", { answer: [] }, { answer: [] });
-  assert.equal((await desk.outside()).commands, undefined);
-  await assert.rejects(desk.addToClaudeCode(), /isn’t installed/);
+  await assert.rejects(
+    desk.changeAgent("codex", "connect", ["else"]),
+    /changed/,
+  );
+  assert.deepEqual(agents.ran, []);
+  await desk.changeAgent("codex", "connect", codex.connect);
+  assert.deepEqual(agents.ran, codex.connect);
+  assert.deepEqual(await desk.testAgent("codex"), { ok: true });
   const without = world(t, { outside: undefined }).desk;
   assert.equal((await without.start()).has.outside, false);
   assert.deepEqual(await without.outside(), { state: "none" });

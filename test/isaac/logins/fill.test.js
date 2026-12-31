@@ -37,7 +37,7 @@ test("PWD-4 PWD-5 one page: the question names login and site, then both boxes a
   const { status, message, data } = await s.signIn();
   assert.equal(status, "done");
   assert.deepEqual(data, { result: "filled", label: "Amazon, work" });
-  assert.equal(message, "The login “Amazon, work” was filled in.");
+  assert.match(message, /^The login “Amazon, work” was filled in and/);
   const [ask, ...more] = s.asked;
   assert.equal(more.length, 0);
   assert.equal(ask.kind, "password");
@@ -88,7 +88,7 @@ test("PWD-4 only the site itself fits: no other address, no http, no frame, no u
     [page("https://www.arnazon.in/", user, password), "no_match"],
     [page("https://www.xn--amazn-mye.in/", user, password), "no_match"],
     [page("https://www.amazon.in:8443/", user, password), "no_match"],
-    [page("https://amazon.in/", user, password), "no_match"],
+    [page("https://pay.amazon.in/", user, password), "no_match"],
     [page("http://www.amazon.in/", user, password), "needs_user"],
     [page("https://www.amazon.in@evil.example/", password), "needs_user"],
     [{ ...onePage(), isFramed: true }, "needs_user"],
@@ -103,6 +103,95 @@ test("PWD-4 only the site itself fits: no other address, no http, no frame, no u
     assert.deepEqual(s.asked, []);
     assert.equal(s.pauses().length, 1);
   }
+});
+
+test("PWD-4 with and without “www.” is the same site", async () => {
+  const s = setup({ shows: page("https://amazon.in/", user, password) });
+  assert.equal((await s.signIn()).data.result, "filled");
+  assert.equal(s.asked[0].target, "https://amazon.in"); // the one on the screen
+});
+
+test("PWD-4 the user hears what is in the way, and the site", async () => {
+  for (const [shows, says, why] of [
+    [
+      page("https://shop.example/x", user, password),
+      /no saved login for shop\.example\./,
+    ],
+    [page(amazonUrl), /username box/, "no_box"],
+    [{ ...onePage(), isFramed: true }, /another website/, "in_a_frame"],
+    [page("http://www.amazon.in/", user, password), /https/, "not_secure"],
+    [{ ...onePage(), web: "empty" }, /couldn’t read/, "cannot_check"],
+  ]) {
+    const s = setup({ shows });
+    const { data } = await s.signIn();
+    assert.equal(data.why, why);
+    assert.match(s.pauses()[0][2], says);
+  }
+});
+
+const typed = { username: "new.made-up", password: "made-up new 5" };
+test("PWD-2 no login yet: the window for it opens with this site, and what was typed is filled in", async () => {
+  const s = setup({
+    shows: page("https://shop.example/login", user, password),
+    logins: { types: { label: "Shop", ...typed } },
+  });
+  const { status, data } = await s.signIn("shop");
+  assert.deepEqual([status, data.label], ["done", "Shop"]);
+  assert.equal(s.asked.length, 1); // still asked before it is filled in
+  assert.equal(s.text("p"), typed.password);
+  const [, ...given] = s.mac.vault.calls.find(([n]) => n === "logins.window");
+  assert.deepEqual(given, ["add", { site: "https://shop.example" }]);
+  assert.ok(!JSON.stringify([data, s.told]).includes("made-up"));
+});
+
+test("PWD-5 the login’s own question is the only one, whatever the model says it does", async () => {
+  const s = setup();
+  const step = { action: "use_login", effect: "accept" };
+  assert.equal((await s.perform(step)).status, "done");
+  assert.deepEqual(
+    s.asked.map((a) => a.kind),
+    ["password"],
+  );
+});
+
+test("PWD-2 another program can’t make that window open", async () => {
+  const s = setup({
+    shows: page("https://shop.example/login", user, password),
+    logins: { types: { label: "Shop", ...typed } },
+    from: "tool",
+  });
+  assert.equal((await s.signIn()).data.result, "no_match");
+  assert.equal(s.count("window"), 0);
+  assert.equal((await s.save()).status, "refused");
+  assert.equal(s.count("window"), 0);
+});
+
+test("PWD-2 “save this in the vault”: address and name stand there, the rest is typed by the user", async () => {
+  const s = setup({
+    shows: page("https://shop.example/login", user, password),
+    logins: { types: { label: "Shop", ...typed } },
+  });
+  const { status, message } = await s.save("My shop");
+  assert.deepEqual([status, message], ["done", "The login is saved."]);
+  const call = s.mac.vault.calls.find(([n]) => n === "logins.window");
+  const known = { site: "https://shop.example", name: "My shop" };
+  assert.deepEqual(call.slice(1), ["add", known]);
+
+  const closed = setup({ shows: page("https://shop.example/", user) });
+  const no = await closed.save();
+  assert.deepEqual(
+    [no.status, /without saving/.test(no.message)],
+    ["refused", true],
+  );
+});
+
+test("PWD-2 a new request doesn’t wait for a window that is still open", async () => {
+  const s = setup({ limits: { glance: 5 } });
+  s.mac.vault.next("logins.window", { never: true });
+  const saving = s.save();
+  await until("the window", () => s.count("window") === 1);
+  s.carryOn(); // the task has a new epoch, so this step is over
+  assert.equal((await saving).status, "refused");
 });
 
 test("PWD-4 only the very page of the question is filled: no other address, page, window or browser", async () => {
@@ -404,7 +493,8 @@ test("PWD-7 a library that says more than it may is not believed", async () => {
   const result = await s.signIn();
   assert.equal(result.data.result, "needs_user");
   assert.deepEqual(s.asked, []);
-  s.mac.vault.next("logins.fill", { answer: secrets.password });
+  const said = { result: secrets.password, why: secrets.password };
+  s.mac.vault.next("logins.fill", { answer: said });
   s.carryOn();
   const second = await s.signIn();
   assert.equal(second.data.result, "needs_user");

@@ -121,9 +121,10 @@ enum Windows {
     static func list(_ call: Call) throws -> J {
         guard try call.p.int("app") != nil else {
             // From the window server: every app at once. Only the Notification Center is asked, for where its cards are. Titles need the permission to see the screen.
-            return ["windows": Guard.windows().filter { !Guard.isUs($0.pid) }.map { w in
+            let all = Guard.windows()
+            return ["windows": all.filter { !Guard.isUs($0.pid) }.map { w in
                 var j = box(Guard.cards(w) ?? w.frame); j["id"] = Int(w.id); j["layer"] = w.layer; j["pid"] = Int(w.pid); j["app"] = NSRunningApplication(processIdentifier: w.pid)?.localizedName ?? ""
-                if Guard.isClear(w) { j["clear"] = true }
+                if Guard.isClear(w) || Guard.isGlass(w, in: all) { j["clear"] = true }
                 if Guard.isDock(w.pid) { j["dock"] = true }
                 if !w.title.isEmpty, !Guard.isPrivate(w.pid) { j["title"] = w.title }
                 return j
