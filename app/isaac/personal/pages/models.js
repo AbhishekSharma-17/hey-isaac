@@ -222,7 +222,7 @@ function pickModel({ role, mine, lines, unset }) {
         ),
       ];
     let picked;
-    let thinking = mine?.thinking ?? "normal";
+    let thinking = mine?.thinking ?? (role === "deep" ? "normal" : "quick");
     const service = h(
       "select.pick",
       { id: "service" },
@@ -293,7 +293,9 @@ function pickModel({ role, mine, lines, unset }) {
           null,
           words(
             tr("Thinking"),
-            tr("Thorough answers are better, slower and cost more."),
+            tr(
+              "Quick leaves thinking out where the AI allows it. More thinking helps with big jobs, and takes longer.",
+            ),
           ),
           h(
             "span.r",

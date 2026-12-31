@@ -53,11 +53,18 @@ const canTell = ({ web, webAreas, passwordActive, complete }, windows) =>
   typeof complete === "boolean" &&
   windows.every((w) => Number.isInteger(w.layer));
 
-// Who shows the questions of macOS itself. Only the person answers those.
+// Who shows the questions of macOS itself. Only the person answers those: with a click,
+// or with their own words where it is no password (tasks/mac-question.js).
 const asksForMac =
   /^(?:UserNotificationCenter|SecurityAgent|CoreServicesUIAgent|universalAccessAuthWarn|coreautha)$/;
 const macAsks =
   "Your Mac asks something that only you can answer. Please click your answer in its window. Then I go on by myself.";
+const orSay =
+  "Your Mac asks something. Say “click Allow” or “click Don’t Allow”, or click it yourself. Then I go on by myself.";
+const askOf = (windows) => {
+  const { app } = windows.find((w) => asksForMac.test(w.app)) ?? {};
+  return app ? (app === "UserNotificationCenter" ? orSay : macAsks) : null;
+};
 const OPEN_MENU = 101; // the layer of an app's open menu, which takes no password
 const BAR = 24; // the layer from which on the icons of the menu bar lie
 /** Something that begins below this line, or a long text that is scrolled. */
@@ -391,8 +398,8 @@ function createSight({
     const { app, window, controls, texts } = seen;
     if (!areas.proper(window) || !seen.found)
       throw unchecked("I can’t tell which window is in front");
-    if (seen.above.some((w) => asksForMac.test(w.app)))
-      throw hold("mac_asks", macAsks);
+    const asks = askOf(seen.above);
+    if (asks) throw hold("mac_asks", asks);
     if (seen.covered) throw unchecked("Another window covers this one");
     if (!seen.complete || !seen.passwords.every(areas.proper))
       throw unchecked("I can’t check all of this window for passwords");
@@ -477,8 +484,7 @@ function createSight({
   }
 
   /** What to tell the user while macOS asks something, or null. It takes no picture. */
-  const asksOfMac = async () =>
-    (await listWindows()).some((w) => asksForMac.test(w.app)) ? macAsks : null;
+  const asksOfMac = async () => askOf(await listWindows());
 
   /** Where these words are: [{ x, y, w, h, sure }]. Read on this computer, one search at a time. */
   function findWords(seen, words, area = seen.area) {

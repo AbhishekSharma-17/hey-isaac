@@ -97,15 +97,19 @@ const choices = {
 function startWith(role, ready, passed = []) {
   const possible = (choices[role] ?? []).filter(([s]) => ready.includes(s));
   const found = possible.find(([, m]) => passed.includes(m)) ?? possible[0];
-  return found && { connection: found[0], model: found[1], thinking: "quick" };
+  // Only big jobs are worth a wait (the user, 31 December 2026).
+  const thinking = role === "deep" ? "normal" : "quick";
+  return found && { connection: found[0], model: found[1], thinking };
 }
 
 const levels = ["quick", "normal", "thorough"];
 const efforts = { quick: "low", normal: "medium", thorough: "high" };
+// These can answer without any thinking. Others in the family refuse "none".
+const canSkip = /gpt-6\.1-terra$/;
 /** How a service wants to hear how long to think, or {} if the model has no such choice. */
 function thinking(service, model, level = "quick") {
-  const effort = efforts[level];
   const quick = level === "quick";
+  const effort = quick && canSkip.test(model) ? "none" : efforts[level];
   if (service === "anthropic") {
     if (quick && /haiku-5/.test(model))
       return { thinking: { type: "disabled" } };

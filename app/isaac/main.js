@@ -59,6 +59,8 @@ const uses = {
     "hotkeys.register",
     "hotkeys.release",
     "releaseAll",
+    "macQuestion.read",
+    "macQuestion.answer",
   ],
   ear: [
     "apps.front",

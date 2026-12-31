@@ -67,6 +67,7 @@ function computer(start = {}) {
     ready: true, // text recognition is prepared
     locked: false,
     permissions: {},
+    macQuestion: null, // { text, buttons }: what macOS itself asks
     watch: null, // what a recording listens with: { on, ended }. See `watches`
     ...start,
   };
@@ -491,6 +492,13 @@ function computer(start = {}) {
       return () => change({ call: null });
     },
 
+    "macQuestion.read": () => now.macQuestion,
+    "macQuestion.answer": ({ text, button }) => {
+      if (now.macQuestion?.text !== text) throw fail("stale");
+      if (!now.macQuestion.buttons.includes(button)) throw fail("not_found");
+      change({ macQuestion: null });
+      return done("accessibility");
+    },
     "pauseWindow.show": () => ({ x: 900, y: 10, w: 180, h: 52 }),
     "pauseWindow.hide": () => ({}),
     "hotkeys.register": (id, chord) => {
@@ -522,6 +530,7 @@ function computer(start = {}) {
     supports: (name) =>
       functions.includes(name) ||
       (!!start.watches && name.startsWith("watch.")) ||
+      ("macQuestion" in start && name.startsWith("macQuestion.")) ||
       (!!start.icons && name.startsWith("icons.")) ||
       (!!start.logins && name.startsWith("logins.")),
     on: (event, listener) => {

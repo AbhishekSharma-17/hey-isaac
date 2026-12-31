@@ -69,6 +69,8 @@ let routes: [String: Route] = [
     "clipboard.write": Route(lane: input, run: Clipboard.write),
     "media": Route(lane: input, run: Media.key),
     "volume": Route(lane: free, run: Media.volume),
+    "macQuestion.read": Route(lane: free, run: MacQuestion.read),
+    "macQuestion.answer": Route(lane: free, run: MacQuestion.answer),
     "people.find": Route(lane: free, run: People.find),
     "calendar.add": Route(lane: calendar, run: People.addEvent),
     "calendar.remove": Route(lane: calendar, run: People.removeEvent),

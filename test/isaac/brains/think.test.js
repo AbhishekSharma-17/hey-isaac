@@ -343,7 +343,7 @@ test("BRN-7 a big job gets a plan from Deep, and then goes back down", async () 
 
 test("BRN-7 Deep thinks longer after its own failure, and nobody is left after it", async () => {
   const { brains, calls } = await brainsWith((body) =>
-    body.output_config?.effort === "medium" ? handOver : press(1),
+    body.output_config?.effort === "high" ? handOver : press(1),
   );
   await brains.think("deep", input());
   const last = await brains.think(
@@ -352,7 +352,7 @@ test("BRN-7 Deep thinks longer after its own failure, and nobody is left after i
   );
   assert.deepEqual(
     calls.map((c) => c.body.output_config.effort),
-    ["low", "medium"],
+    ["medium", "high"],
   );
   assert.deepEqual(
     [last.handOver, last.text, last.steps],

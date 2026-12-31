@@ -37,6 +37,7 @@
 | “Compare these two laptops”                         | Reads the websites in its own browser, while you go on working          |
 | “Sign in here”                                      | Asks you once, then fills in the login. The AI never sees your password |
 | “Run Monthly invoice”                               | Repeats what you showed it once, without AI while nothing has changed   |
+| “Click Allow”                                       | Answers a question of macOS itself. Only your own words can do that     |
 | “No, the other one”                                 | Changes course in the middle of the job                                 |
 
 ## What it can do
@@ -164,7 +165,7 @@ On Linux, read [the Linux page](docs/linux.md) first. `npm run pack` builds a se
 | Linux with Wayland     | The older program from Opensky, not tested since                             |
 | Windows                | The code is still here, but nobody tests it                                  |
 
-More than 2,690 automated tests pass. Longer tests with real voices, apps and AI models are under way.
+More than 2,800 automated tests pass. Longer tests with real voices, apps and AI models are under way.
 
 ## Contributing
 

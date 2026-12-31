@@ -42,6 +42,12 @@ function createSentences(desk) {
       desk.done(utteranceId);
       return "pass"; // the gate judges it
     }
+    // Before everything that waits: a question of macOS holds up all the rest.
+    const toMac = desk.macQuestion.answer(final);
+    if (toMac && (await toMac)) {
+      desk.done(utteranceId);
+      return "handled";
+    }
     const turn = line.then(() => understand(final));
     line = turn.catch(() => {});
     try {

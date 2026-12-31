@@ -59,7 +59,7 @@ const sentences = {
   held_back: mayShow,
   timeout: "The app didn’t answer in time. Nothing was done.",
   mac_asks:
-    "Your Mac asks if Isaac may do that, and only the user can click the answer. Try again once they have.",
+    "Your Mac asks if Isaac may do that, and only the user can answer. Try again once they have.",
   question:
     "A question is waiting for an answer. Isaac clicks nothing until then.",
 };

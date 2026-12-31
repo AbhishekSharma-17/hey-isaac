@@ -81,6 +81,10 @@ const later = [
   "icons.list", // the programs with an icon at the right end of a Mac's menu bar
   "icons.menu",
   "voiceOver", // is it on? Only a Mac has it
+  // A question of macOS about a permission, only for Tasks and only on the user's words.
+  // read() -> { text, buttons: [name] } or null. answer({ text, button }) presses one
+  "macQuestion.read",
+  "macQuestion.answer",
   // For recordings. watch.start(on, ended): on(Watched) for each thing the user does,
   // ended("locked" | "no_permission") if it ended by itself. watch.stop() lets nothing
   // more through. watch.stop({ finish: true }) first tells the text that is being typed.

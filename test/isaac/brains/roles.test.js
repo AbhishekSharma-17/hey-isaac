@@ -243,6 +243,20 @@ test("BRN-1 tells each service how long to think in its own words", () => {
     thinking("openrouter", "google/gemini-3.5-flash-lite", "quick"),
     { reasoning: { effort: "minimal" } },
   );
+  // Terra can leave it out. Its larger sisters refuse that.
+  for (const [model, effort] of [
+    ["gpt-6.1-terra", "none"],
+    ["gpt-6.2-sol", "low"],
+  ])
+    assert.deepEqual(thinking("chatgpt", model, "quick"), {
+      reasoning: { effort },
+    });
+  assert.deepEqual(thinking("openrouter", "openai/gpt-6.1-terra", "quick"), {
+    reasoning: { effort: "none" },
+  });
+  assert.deepEqual(thinking("chatgpt", "gpt-6.1-terra", "normal"), {
+    reasoning: { effort: "medium" },
+  });
   assert.deepEqual(thinking("server-1", "llama", "quick"), {});
 });
 

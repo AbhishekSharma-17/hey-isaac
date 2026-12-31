@@ -95,4 +95,5 @@ module.exports = {
   isNo,
   isYes,
   stop,
+  withoutName,
 };

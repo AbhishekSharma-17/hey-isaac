@@ -20,6 +20,7 @@ const { without } = require("./checklist");
 const { createEdit } = require("./edit");
 const { createFace, noteOf } = require("./face");
 const { createLine, newSeats } = require("./line");
+const { createMacQuestion } = require("./mac-question");
 const { createMaker, crashText } = require("./make");
 const { createQuestions } = require("./questions");
 const { bounded, quietly } = require("./time");
@@ -120,6 +121,7 @@ function createTasks(parts) {
   });
   desk.questions = createQuestions(desk);
   desk.make = createMaker(desk);
+  desk.macQuestion = createMacQuestion(desk);
   Object.assign(desk, createLine(desk));
   Object.assign(desk, createReply(desk));
   const listening = createListening(desk);

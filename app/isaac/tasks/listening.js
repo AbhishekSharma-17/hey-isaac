@@ -64,6 +64,7 @@ function createListening(desk) {
     if (heard.size > 200) heard.delete(heard.values().next().value);
     speaking.delete(utteranceId);
     desk.early.end(utteranceId);
+    desk.macQuestion.end(utteranceId);
     wake();
   }
 
@@ -95,6 +96,7 @@ function createListening(desk) {
       if (heard.has(utteranceId)) return;
       announce(utteranceId, at);
       desk.early.start(utteranceId);
+      desk.macQuestion.start(utteranceId);
     });
     ear?.on("Partial", ({ utteranceId, text }) => {
       const s = speaking.get(utteranceId);

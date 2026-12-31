@@ -271,15 +271,17 @@ test("EYE-3 the desktop needs no question, also with a program’s dialog over i
   assert.deepEqual(asked ?? [], []);
 });
 
-test("EYE-3 what macOS asks over the window is named, so that the person can answer it", async () => {
-  const over = [
-    win(7, { ...front, layer: 8, app: "UserNotificationCenter", title: "" }),
-  ];
-  const { eyes } = wide({}, { over });
-  const { held, message } = await eyes.capture();
-  assert.equal(held, "mac_asks");
-  assert.match(message, /Your Mac asks something that only you can answer/);
-});
+for (const [app, says] of [
+  ["UserNotificationCenter", /Say “click Allow” or “click Don’t Allow”/],
+  ["SecurityAgent", /only you can answer/],
+])
+  test(`EYE-3 what macOS asks through ${app} is named, and how to answer it`, async () => {
+    const over = [win(7, { ...front, layer: 8, app, title: "" })];
+    const { eyes } = wide({}, { over });
+    const { held, message } = await eyes.capture();
+    assert.equal(held, "mac_asks");
+    assert.match(message, says);
+  });
 
 test("EYE-1 an extension’s frame in a page is black, and the rest is seen", async () => {
   const url = "chrome-extension://abcdef/list.html";

@@ -72,6 +72,7 @@ const ACTS = new Set([
   "tabs.open",
   "clipboard.write",
   "media",
+  "macQuestion.answer",
   "calendar.add",
   "calendar.remove",
   "reminders.add",
@@ -294,6 +295,16 @@ function createMac(native, { grace = GRACE, loginsFolder } = {}) {
     },
     media: (action) => call("media", { action }), // "play"|"pause"|"next"|"previous". Often "unsure": macOS has one key for all apps
     volume: (level, muted) => call("volume", { level, muted }), // without both it only answers
+
+    // A question of macOS itself, such as one about a permission.
+    macQuestion: {
+      read: async () => {
+        const open = await call("macQuestion.read");
+        return open.buttons ? open : null;
+      },
+      answer: ({ text, button }) =>
+        call("macQuestion.answer", { text, button }),
+    },
 
     // People. Times are like Date.now(). With allDay better a day such as "2027-01-05", which has no time zone.
     people: {

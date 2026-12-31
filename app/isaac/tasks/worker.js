@@ -504,8 +504,8 @@ function createWorker(desk) {
       desk.toScreen(run.id);
       return null;
     }
-    // “Isaac would like to access files …”: no program approves that for itself. It
-    // goes on as soon as the user has answered.
+    // “Isaac would like to access files …”: Isaac never approves that by itself. It
+    // goes on as soon as the user has answered, by click or by voice (mac-question.js).
     if (seen.held === "mac_asks") {
       memo.macAsks ??= Date.now();
       if (Date.now() - memo.macAsks > limits.macAsks)

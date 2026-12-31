@@ -52,6 +52,12 @@ check("Esc may be a shortcut", KeyComboParser.hotkeyProblem(try! Input.parse("es
 check("a letter may not", KeyComboParser.hotkeyProblem(try! Input.parse("a"), osMajorVersion: 27) != nil)
 check("no Cmd stays behind", Input.flags([]) == [])
 
+// Questions of macOS: the window server counts the shadow of macOS 27, Accessibility does not
+let shownAt = CGRect(x: 650, y: 122, width: 410, height: 368)
+check("a question is found in spite of its shadow", MacQuestion.fits(CGRect(x: 725, y: 197, width: 260, height: 218), shownAt))
+check("the question behind it is another one", !MacQuestion.fits(CGRect(x: 754, y: 226, width: 260, height: 218), shownAt))
+check("without a shadow too", MacQuestion.fits(shownAt, shownAt))
+
 // Apps that are never touched
 func verdict(_ b: String?, _ n: String? = nil, _ t: [String]? = []) -> Bool { FloorRules.verdict(FloorTarget(bundleId: b, processName: n, windowTitles: t)) != nil }
 check("Passwords", verdict("com.apple.Passwords"))
