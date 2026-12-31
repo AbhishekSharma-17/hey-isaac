@@ -1,0 +1,478 @@
+/* Shared by Settings and the setup. Colours, sizes and corners come from Show's tokens and
+   from the theme that windows.js adds. */
+html,
+body {
+  height: 100%;
+}
+html {
+  background: var(--color-surface-solid);
+  scrollbar-color: var(--color-off) transparent;
+}
+body {
+  opacity: 0;
+}
+body.ready {
+  opacity: 1;
+}
+.btn {
+  white-space: nowrap;
+}
+h1 {
+  font-size: var(--size-title);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+}
+h1:focus-visible {
+  outline: 0;
+}
+h2 {
+  font-size: var(--size-body);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.note {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.path {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+main,
+nav,
+.models,
+.scroll,
+.gone,
+dialog,
+.area {
+  scrollbar-width: thin;
+}
+.command {
+  background: var(--color-fill);
+  border-radius: var(--radius-control);
+  font: var(--size-caption) / 1.5 var(--mono);
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  user-select: text;
+}
+main {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+main:focus-visible {
+  outline: 0;
+}
+#lead {
+  color: var(--color-text-2);
+}
+
+/* Groups: a heading, one box with rows, and what explains it. */
+.group {
+  padding-top: 24px;
+}
+.group > h2,
+.group > .note {
+  padding: 0 12px;
+}
+.group > .box {
+  margin-top: 8px;
+}
+.group > .box:first-child {
+  margin-top: 0;
+}
+.group > .box ~ .note {
+  padding-top: 8px;
+}
+.box {
+  background: var(--color-box, var(--color-fill));
+  border-radius: var(--radius-tile);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-line) 60%, transparent);
+}
+/* A row is 44 px high, or higher with a second line. */
+.box .ln,
+.box .md {
+  border-radius: 0;
+  gap: 12px;
+  margin: 0;
+  min-height: 44px;
+  padding: 7px 12px;
+  position: relative;
+  width: 100%;
+}
+.box > :is(.cell, .fieldset, .empty) {
+  padding: 10px 12px;
+  position: relative;
+}
+.box > .empty {
+  align-content: center;
+  color: var(--color-text-2);
+  min-height: 44px;
+}
+.box > * + *,
+.others > * + * {
+  position: relative;
+}
+.box > * + *::before,
+.others > * + *::before,
+.box .ln + .ln::before,
+.box .md + .md::before,
+.facts li + li::before {
+  background: var(--color-line);
+  content: "";
+  height: 1px;
+  inset: 0 12px auto !important;
+  position: absolute;
+}
+.box .mds .md + .md::before {
+  inset-inline-start: 38px !important;
+}
+/* What is pressed or hovered fills the box up to its round corners. */
+.box > :first-child,
+.box > :first-child > .md:first-child {
+  border-start-end-radius: var(--radius-tile);
+  border-start-start-radius: var(--radius-tile);
+}
+.box > :last-child,
+.box > :last-child > .md:last-child,
+.others > :last-child {
+  border-end-end-radius: var(--radius-tile);
+  border-end-start-radius: var(--radius-tile);
+}
+.box button.ln:hover:not(:disabled),
+.box .md:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-fill) 45%, transparent);
+}
+.box button.ln[role="switch"]:hover {
+  background: none;
+}
+.after {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+.after:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* A state: a dot and a word. */
+.badge {
+  align-items: center;
+  color: var(--color-text-2);
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+.badge::before {
+  background: var(--color-off);
+  border-radius: 50%;
+  content: "";
+  height: 8px;
+  width: 8px;
+}
+.badge:is(.ok, .on)::before {
+  background: var(--color-ok);
+}
+.ln .r {
+  font-size: var(--size-label);
+  gap: 8px;
+  max-width: 62%;
+}
+.ln .r > svg {
+  margin: 0 -4px 0 -3px;
+}
+.md span {
+  white-space: pre-line;
+}
+.md em {
+  white-space: nowrap;
+}
+/* What can't be chosen yet is still there to be read. */
+.md:disabled {
+  color: var(--color-text-2);
+  opacity: 1;
+}
+.md:disabled > i {
+  opacity: 0.45;
+}
+.ln .r :is(.btn, .field, .seg button) {
+  color: var(--color-text);
+}
+
+/* Forms */
+.key {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+.key .btn {
+  flex: none;
+}
+.key.short .field {
+  text-align: right;
+  width: 84px;
+}
+.key + .chips {
+  margin-top: 0;
+}
+.unit {
+  color: var(--color-text-2);
+}
+.field.plain {
+  font-family: inherit;
+  font-size: var(--size-label);
+}
+.fieldset {
+  display: grid;
+  gap: 6px;
+}
+.area {
+  user-select: text;
+}
+.area.tall {
+  height: 220px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.area.middle {
+  height: 104px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.area.short {
+  height: 62px;
+}
+/* A pop-up button of macOS. The menu itself is the system's. */
+.popup {
+  display: inline-grid;
+}
+.popup > * {
+  grid-area: 1 / 1;
+}
+.popup svg {
+  align-self: center;
+  color: var(--color-text-2);
+  justify-self: end;
+  margin-right: 6px;
+  pointer-events: none;
+  width: 13px;
+}
+.pick {
+  appearance: none;
+  background: var(--color-fill);
+  border: 0;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  height: 28px;
+  padding: 0 26px 0 10px;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+.pick:hover {
+  background: var(--color-fill-hover);
+}
+.pick option {
+  background: var(--color-surface-solid);
+  color: var(--color-text);
+}
+.field:focus,
+.area:focus,
+.find:focus {
+  box-shadow: inset 0 0 0 1px var(--color-ice);
+  outline: 3px solid color-mix(in srgb, var(--color-ice) 45%, transparent);
+  outline-offset: 0;
+}
+.links .link {
+  font-size: inherit;
+}
+.tip {
+  padding: 8px 0 0;
+}
+.tip:empty {
+  padding: 0;
+}
+/* Other ways to connect: rows that open something. */
+.others > .btn {
+  background: none;
+  border-radius: 0;
+  font-weight: 400;
+  text-align: left;
+}
+.others > .btn,
+summary {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 12px;
+  width: 100%;
+}
+.others > .btn::after,
+summary::after {
+  border: solid var(--color-text-2);
+  border-width: 1.5px 1.5px 0 0;
+  content: "";
+  height: 5.5px;
+  margin-right: 3px;
+  opacity: 0.8;
+  transform: rotate(45deg);
+  transition: transform var(--motion-quick) var(--ease-out);
+  width: 5.5px;
+}
+.others > .btn:hover,
+summary:hover {
+  background: color-mix(in srgb, var(--color-fill) 45%, transparent);
+}
+summary {
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details[open] > summary {
+  background: none;
+}
+details[open] > summary::after {
+  transform: rotate(135deg);
+}
+.form {
+  display: grid;
+  gap: 10px;
+  padding: 2px 12px 12px;
+}
+.form .fieldset {
+  align-items: center;
+  gap: 4px 12px;
+  grid-template-columns: 128px minmax(0, 1fr);
+}
+.form .fieldset .note {
+  grid-column: 2;
+}
+.form > .btn {
+  justify-self: end;
+}
+.form > .tip {
+  padding-top: 0;
+}
+.model {
+  font-variant-numeric: normal;
+  text-align: right;
+}
+
+/* Dialogs */
+dialog {
+  background: var(--color-surface-solid);
+  border: 0;
+  border-radius: var(--radius-window);
+  box-shadow:
+    inset 0 0 0 1px var(--color-edge, var(--color-line)),
+    0 18px 50px var(--color-shadow);
+  color: var(--color-text);
+  margin: auto;
+  max-height: min(620px, calc(100vh - 48px));
+  overflow: auto;
+  padding: 20px;
+  width: min(500px, calc(100vw - 48px));
+}
+dialog::backdrop {
+  background: color-mix(in srgb, var(--color-shadow) 60%, transparent);
+}
+dialog > h2 {
+  font-size: var(--size-heading);
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+dialog .form {
+  padding: 12px 0 0;
+}
+dialog .links {
+  padding-top: 12px;
+}
+dialog p + .models {
+  margin-top: 12px;
+}
+dialog h3 {
+  font-size: inherit;
+  font-weight: 500;
+  padding: 10px 0 4px;
+}
+dialog ul:not(.chips) {
+  color: var(--color-text-2);
+  padding-left: 18px;
+}
+dialog ul.gone {
+  max-height: 200px;
+  overflow: auto;
+}
+dialog li {
+  overflow-wrap: anywhere;
+}
+dialog li + li {
+  margin-top: 2px;
+}
+dialog ul + .note {
+  padding-top: 12px;
+}
+.ends {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding-top: 20px;
+}
+.ends i {
+  flex: 1;
+}
+.ends .btn {
+  min-width: 72px;
+}
+.btn.danger {
+  background: var(--color-fill);
+  color: var(--color-stop);
+}
+.btn.danger:hover {
+  background: var(--color-fill-hover);
+}
+.pickers {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 2fr 3fr;
+  padding: 14px 0 10px;
+}
+.models {
+  height: min(268px, 36vh);
+  overflow: auto;
+}
+.models > .note {
+  padding: 14px 12px;
+}
+.models + .ln {
+  padding-top: 14px;
+}
+
+/* The line at the bottom */
+#notice {
+  background: var(--color-box, var(--color-surface-solid));
+  border-radius: var(--radius-tile);
+  bottom: 18px;
+  box-shadow:
+    inset 0 0 0 1px var(--color-edge, var(--color-line)),
+    0 6px 20px var(--color-shadow);
+  left: 50%;
+  max-width: min(480px, calc(100vw - 48px));
+  padding: 9px 14px;
+  position: fixed;
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 2;
+}
+#notice:empty {
+  display: none;
+}

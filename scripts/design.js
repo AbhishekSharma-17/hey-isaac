@@ -1,0 +1,71 @@
+// Builds everything that comes from the design files.
+//   npm run design          after editing design/tokens.json
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const file = (...parts) => path.join(root, "design", ...parts);
+const read = (...parts) => fs.readFileSync(file(...parts), "utf8");
+const groups = ["color", "size", "space", "radius", "motion", "ease"];
+
+function css(tokens) {
+  const base = [];
+  const windows = [];
+  for (const group of groups) {
+    for (const [name, token] of Object.entries(tokens[group])) {
+      if (name.startsWith("$")) continue;
+      const value = Array.isArray(token.$value)
+        ? `cubic-bezier(${token.$value.join(", ")})`
+        : token.$value;
+      base.push(`  --${group}-${name}: ${value};`);
+      if (token.windows)
+        windows.push(`  --${group}-${name}: ${token.windows};`);
+    }
+  }
+  return `/* Generated from design/tokens.json by \`npm run design\`. Do not edit. */
+:root {
+${base.join("\n")}
+}
+.win {
+${windows.join("\n")}
+}
+`;
+}
+
+// Styles written before this design. A file's number can only go down.
+const styled = [
+  "app/isaac/show/label.css",
+  "app/isaac/hands/review.css",
+  "app/isaac/show/bar.html",
+  "app/isaac/show/overlay.html",
+  "app/isaac/hands/review.html",
+];
+const raw = (text) =>
+  (
+    text.match(
+      /#[\da-f]{3,8}\b(?=[^{}]*[;}])|\b(?:rgba?|hsla?|oklch)\(|(?:font-size|border-radius|border(?:-\w+){2}-radius):[^;]*\d(?:px|rem|em)/gi,
+    ) || []
+  ).length;
+const countRaw = () =>
+  Object.fromEntries(
+    styled.map((name) => [
+      name,
+      raw(fs.readFileSync(path.join(root, name), "utf8")),
+    ]),
+  );
+
+module.exports = { countRaw, css, file, raw, read, root };
+
+if (require.main === module) {
+  const text = css(JSON.parse(read("tokens.json")));
+  fs.writeFileSync(path.join(root, "app/isaac/show/tokens.css"), text);
+
+  const before = fs.existsSync(file("legacy.json"))
+    ? JSON.parse(read("legacy.json"))
+    : {};
+  const now = countRaw();
+  for (const name of styled)
+    now[name] = Math.min(now[name], before[name] ?? Infinity);
+  fs.writeFileSync(file("legacy.json"), `${JSON.stringify(now, null, 2)}\n`);
+  console.log("Updated app/isaac/show/tokens.css and design/legacy.json");
+}

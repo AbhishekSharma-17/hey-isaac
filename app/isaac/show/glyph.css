@@ -1,0 +1,102 @@
+/* The I in its seven looks. The parent carries data-look. */
+.glyph {
+  display: block;
+  height: 28px;
+  overflow: visible;
+  width: 28px;
+}
+.glyph .top {
+  stop-color: var(--color-i-top);
+}
+.glyph .mid {
+  stop-color: var(--color-i-mid);
+}
+.glyph .low {
+  stop-color: var(--color-i-low);
+}
+.glyph g {
+  opacity: 0;
+  transition:
+    opacity var(--motion-quick) var(--ease-out),
+    transform var(--motion-quick) var(--ease-out);
+}
+.glyph path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 100;
+}
+.g-letter {
+  stroke: url("#i-ink");
+}
+.g-bars {
+  fill: var(--color-text-2);
+}
+.g-bars rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--motion-quick) var(--ease-out);
+}
+.g-dots {
+  fill: var(--color-state-think);
+}
+.g-arrow {
+  stroke: var(--color-state-act);
+}
+.g-pause {
+  fill: var(--color-state-paused);
+}
+.g-dot {
+  fill: var(--color-state-act);
+}
+.g-bang {
+  fill: var(--color-stop);
+  stroke: var(--color-stop);
+}
+.glyph .g-bang path {
+  stroke-width: 124;
+}
+.glyph .g-bang circle {
+  stroke: none;
+}
+
+/* Ready: the logo, as it is. */
+[data-look="ready"] :is(.g-letter, .g-bars),
+[data-look="listening"] :is(.g-letter, .g-bars),
+[data-look="thinking"] :is(.g-letter, .g-dots),
+[data-look="working"] :is(.g-letter, .g-arrow),
+[data-look="paused"] .g-pause,
+[data-look="asking"] :is(.g-letter, .g-dot),
+[data-look="error"] .g-bang {
+  opacity: 1;
+}
+[data-look="ready"] .g-bars {
+  opacity: 0.75;
+}
+
+/* Listening: your bars are awake. */
+[data-look="listening"] .g-bars {
+  fill: var(--color-state-listen);
+}
+[data-look="listening"] .g-bars rect {
+  transform: scale(1, 1.2);
+}
+[data-look="listening"].heard .g-bars .left {
+  transform: scale(1, 1.8);
+}
+[data-look="listening"].heard .g-bars .right {
+  transform: scale(1, 1.45);
+}
+
+[data-look="thinking"] .g-dots {
+  animation: breathe 2s ease-in-out infinite alternate;
+}
+[data-look="working"] .g-letter,
+[data-look="asking"] .g-letter {
+  transform: translateX(-90px);
+}
+@keyframes breathe {
+  from {
+    opacity: 0.3;
+  }
+}

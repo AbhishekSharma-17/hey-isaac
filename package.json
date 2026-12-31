@@ -1,0 +1,217 @@
+{
+  "name": "isaac",
+  "productName": "Isaac",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Control your desktop by voice or text",
+  "author": "Abhishek Sharma and Isaac contributors, based on Opensky by Saad Kamal and contributors",
+  "main": "app/start.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "test": "node --test",
+    "pack": "npm run servers && electron-builder --dir --config.appId=io.github.abhisheksharma17.isaac.dev --config.extraMetadata.productName=\"Isaac Dev\"",
+    "dist": "npm run servers && electron-builder",
+    "servers": "node scripts/whisper.js && node scripts/windows-helper.js && node scripts/mac-library.js",
+    "whisper": "node scripts/whisper.js",
+    "test:whisper": "node scripts/check-whisper.js",
+    "bench:scroll": "node scripts/run-window.js check-scroll-pictures",
+    "test:browser": "node scripts/check-browser.js",
+    "smoke": "node scripts/start.js scripts/smoke.js",
+    "check": "prettier --check app scripts test design/*.json package.json && node --test",
+    "design": "node scripts/design.js",
+    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Isaac-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
+    "test:linux": "bash test/isaac/linux/screen.sh",
+    "test:logins": "bash test/isaac/logins/container.sh",
+    "test:gnome": "node scripts/start.js scripts/check-gnome.js",
+    "test:voice": "node scripts/check-voice.js",
+    "test:understanding": "node scripts/start.js scripts/check-understanding.js",
+    "verify:mac": "bash scripts/verify-mac.sh",
+    "check:private": "node scripts/check-secrets.js"
+  },
+  "build": {
+    "appId": "io.github.abhisheksharma17.isaac",
+    "files": [
+      "app/**",
+      "assets/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/mac-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "native/mac/build/isaac.node",
+          "to": "isaac.node"
+        },
+        {
+          "from": "native/mac/build/hey-isaac",
+          "to": "hey-isaac"
+        },
+        {
+          "from": "native/mac/build/isaac-admin",
+          "to": "isaac-admin"
+        },
+        {
+          "from": "native/mac/LICENSE-kelpie.txt",
+          "to": "LICENSE-kelpie.txt"
+        }
+      ],
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "packaging/entitlements.mac.plist",
+      "entitlementsInherit": "packaging/entitlements.mac.plist",
+      "signIgnore": [
+        "\\.(pak|bin|dat|car|asar|icns)$"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Isaac listens while voice control is active.",
+        "NSContactsUsageDescription": "Isaac finds the people you name. Their details stay on this Mac.",
+        "NSCalendarsFullAccessUsageDescription": "Isaac adds the events you ask for.",
+        "NSRemindersFullAccessUsageDescription": "Isaac adds the reminders you ask for."
+      },
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-win32-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ],
+      "forceCodeSigning": true
+    },
+    "win": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/win-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server.exe",
+            "whisper-server-compat.exe",
+            "whisper-server-arm64.exe",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/controls/win-${arch}",
+          "to": "controls",
+          "filter": [
+            "isaac-controls.exe"
+          ]
+        }
+      ],
+      "signExts": [
+        ".node",
+        "dxcompiler.dll",
+        "ffmpeg.dll",
+        "_wer.dll",
+        "vk_swiftshader.dll",
+        "vulkan-1.dll"
+      ],
+      "target": [
+        "zip",
+        "nsis"
+      ],
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/transcribe-cpp/**",
+        "!node_modules/@transcribe-cpp/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "icon": "assets/icon.png",
+    "afterPack": "./scripts/verify-package.js",
+    "linux": {
+      "asarUnpack": [
+        "app/gnome-portal.py",
+        "app/pipewire.py"
+      ],
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "executableName": "isaac",
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/koffi/**",
+        "!node_modules/@koromix/**",
+        "!node_modules/transcribe-cpp/**",
+        "!node_modules/@transcribe-cpp/**"
+      ],
+      "extraResources": [
+        "packaging/omarchy/isaac.lua",
+        "assets/icon.png"
+      ]
+    },
+    "artifactName": "Isaac-${version}-${os}-${arch}.${ext}",
+    "extraResources": [
+      "LICENSE",
+      "THIRD_PARTY.md"
+    ],
+    "compression": "normal",
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "packElevateHelper": false,
+      "artifactName": "Isaac-${version}-win-${arch}-Setup.exe"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "koffi": "^3.5.0",
+    "tesseract-wasm": "0.11.0",
+    "transcribe-cpp": "0.6.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbhishekSharma-17/hey-isaac.git"
+  },
+  "homepage": "https://github.com/AbhishekSharma-17/hey-isaac",
+  "bugs": {
+    "url": "https://github.com/AbhishekSharma-17/hey-isaac/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "@electron/asar": "$@electron/asar",
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13",
+    "semver@7": "7.8.6",
+    "plist": "5.0.1"
+  }
+}

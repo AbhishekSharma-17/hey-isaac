@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'"
+    />
+    <title>Isaac Settings</title>
+    <link rel="stylesheet" href="../../show/tokens.css" />
+    <link rel="stylesheet" href="../../show/ui.css" />
+    <link rel="stylesheet" href="page.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body class="settings">
+    <nav id="side" aria-label="Settings">
+      <p class="brand">
+        <img src="../../../../assets/icon.svg" alt="" width="28" height="28" />
+        <span class="wordmark">Isaac</span>
+      </p>
+      <p class="search">
+        <input
+          id="search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </p>
+      <div id="nav"></div>
+      <div id="hits" hidden></div>
+    </nav>
+    <div class="page">
+      <header>
+        <span id="before"></span>
+        <h1 id="title" tabindex="-1"></h1>
+        <span id="tools"></span>
+      </header>
+      <main id="main" tabindex="-1" aria-labelledby="title">
+        <p id="lead"></p>
+        <div id="content"></div>
+      </main>
+    </div>
+    <p id="notice" role="status"></p>
+    <script src="../../show/i18n.js"></script>
+    <script src="../../show/ui.js"></script>
+    <script src="page.js"></script>
+    <script src="connect.js"></script>
+    <script src="models.js"></script>
+    <script src="ai.js"></script>
+    <script src="playbooks.js"></script>
+    <script src="playbook.js"></script>
+    <script src="recording.js"></script>
+    <script src="memory.js"></script>
+    <script src="voice.js"></script>
+    <script src="speech-service.js"></script>
+    <script src="shortcuts.js"></script>
+    <script src="commands.js"></script>
+    <script src="passwords.js"></script>
+    <script src="costs.js"></script>
+    <script src="privacy.js"></script>
+    <script src="look.js"></script>
+    <script src="settings.js"></script>
+    <script src="find.js"></script>
+  </body>
+</html>

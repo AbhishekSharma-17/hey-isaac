@@ -1,0 +1,309 @@
+/* The bar: one line at rest. What there is to read hangs below that line. */
+/* Typing scrolls to the cursor, and a window that is about to grow would keep
+   that place with its top cut off. */
+html,
+body {
+  overflow: clip;
+}
+#pill {
+  --row: 40px;
+  background: var(--surface);
+  border-radius: var(--radius-sheet);
+  box-shadow: inset 0 0 0 1px var(--color-edge);
+  display: grid;
+  grid-template-areas: "i ask tools" "detail detail detail" "trouble trouble trouble" "doubt doubt doubt" "answers answers answers";
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  margin: 0 auto;
+  overflow: clip;
+  position: relative;
+  transition: background-color var(--motion-quick);
+  width: var(--width, 280px);
+}
+#i {
+  -webkit-app-region: drag;
+  align-items: center;
+  display: flex;
+  grid-area: i;
+  height: var(--row);
+  justify-content: center;
+  padding-left: 4px;
+}
+#i .glyph {
+  height: 24px;
+  width: 24px;
+}
+#tools {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  grid-area: tools;
+  height: var(--row);
+  padding: 0 7px 0 6px;
+}
+/* Pause, Stop and the ×, in the size of the microphone. */
+.tool {
+  color: var(--color-text);
+  height: 26px;
+  width: 26px;
+}
+.tool svg {
+  width: 15px;
+}
+.tool[data-tool="stop"] {
+  color: var(--color-stop);
+}
+.tool[data-tool="stop"] svg {
+  width: 20px;
+}
+.tool[data-tool="hide"] {
+  background: none;
+  color: var(--color-text-2);
+  margin-left: -4px;
+}
+.tool[data-tool="hide"]:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+.count {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+button.count {
+  border-radius: var(--radius-control);
+  min-height: 26px;
+}
+button.count:hover {
+  color: var(--color-text);
+}
+
+/* The microphone: crossed out while it is off, blue while it is on, and filled
+   while Isaac listens to you. */
+.voice {
+  color: var(--color-text-2);
+  height: 26px;
+  width: 26px;
+}
+.voice svg {
+  width: 15px;
+}
+.voice[aria-pressed="true"] {
+  color: var(--color-state-listen);
+}
+[data-look="listening"] .voice[aria-pressed="true"] {
+  background: var(--color-state-listen);
+  color: var(--color-knob);
+}
+
+/* What Isaac is doing. A click on it opens the text box. */
+#status {
+  cursor: text;
+  display: none;
+  grid-area: status;
+  height: var(--row);
+  line-height: var(--row);
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#status b {
+  font-weight: 600;
+}
+#status b:not(:empty) + span:not(:empty) {
+  color: var(--color-text-2);
+  margin-left: 8px;
+}
+/* While you speak the newest words count, so the start is cut off. */
+.hearing #status {
+  direction: rtl;
+}
+.hearing #now {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+#pill:focus-within #status:focus-visible {
+  outline-offset: -4px;
+}
+
+/* The text box */
+#ask {
+  align-items: end;
+  display: flex;
+  gap: 6px;
+  grid-area: ask;
+  min-width: 0;
+}
+#text {
+  background: none;
+  border: 0;
+  display: block;
+  field-sizing: content;
+  flex: 1;
+  font-size: var(--size-label);
+  line-height: 20px;
+  max-height: min(240px, calc(var(--room, 600px) * 0.4));
+  min-width: 0;
+  outline: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: 10px 0;
+  resize: none;
+  user-select: text;
+}
+#text::placeholder {
+  color: var(--color-text-3);
+  opacity: 1;
+}
+#send {
+  background: var(--color-primary);
+  color: var(--color-on-light);
+  height: 26px;
+  margin-bottom: 7px;
+  width: 26px;
+}
+#send svg {
+  width: 15px;
+}
+/* At rest the buttons stand in a row at the end, also below a longer text. */
+[data-look="ready"] #tools {
+  align-self: end;
+}
+[data-look="ready"].typed #tools {
+  padding-right: 39px;
+}
+[data-look="ready"] #send {
+  bottom: 0;
+  position: absolute;
+  right: 7px;
+}
+#send:hover {
+  background: var(--color-key-face);
+}
+
+#pill:not([data-look="ready"]) {
+  grid-template-areas: "i status tools" "detail detail detail" "trouble trouble trouble" "doubt doubt doubt" "answers answers answers" "ask ask ask";
+}
+#pill:not([data-look="ready"]) #status {
+  display: block;
+}
+#pill:not([data-look="ready"]) #ask {
+  background: var(--color-well);
+  border-radius: var(--radius-tile);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  display: none;
+  margin: 0 10px 10px;
+  padding: 0 7px 0 10px;
+}
+#pill.open:not([data-look="ready"]) #ask {
+  display: flex;
+}
+#pill:not([data-look="ready"]) #ask:focus-within {
+  box-shadow: inset 0 0 0 2px var(--color-ice);
+}
+
+/* It waits for you: a step brighter than its other states. */
+#pill[data-look="asking"] {
+  --color-text: var(--color-state-ask-text);
+  --color-text-2: var(--color-state-ask-text-2);
+  --color-text-3: var(--color-state-ask-text-2);
+  --color-i-top: var(--color-ask-i-top);
+  --color-i-mid: var(--color-ask-i-mid);
+  --color-i-low: var(--color-ask-i-low);
+  --surface: var(--color-state-ask);
+  color: var(--color-text);
+}
+
+#pill[data-look="error"] #status b {
+  color: var(--color-stop);
+}
+
+#detail {
+  font-size: var(--size-body);
+  grid-area: detail;
+  line-height: 1.42;
+  margin-top: -5px;
+  overflow-wrap: anywhere;
+  padding: 0 16px 12px 42px;
+  user-select: text;
+}
+#trouble {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  grid-area: trouble;
+  line-height: 1.4;
+  padding: 0 16px 12px 42px;
+}
+
+/* Below the line */
+#answers,
+#doubt {
+  border-top: 1px solid var(--color-line);
+  margin: 0 16px;
+  padding: 10px 0 13px;
+}
+#answers {
+  display: grid;
+  gap: 10px;
+  grid-area: answers;
+}
+#doubt {
+  grid-area: doubt;
+}
+#doubt p {
+  white-space: pre-line;
+  margin-bottom: 10px;
+  overflow-wrap: anywhere;
+}
+#doubt .btn {
+  flex: 1;
+}
+.short {
+  align-items: start;
+  animation: come var(--motion-quick) var(--ease-out);
+  display: grid;
+  gap: 4px 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.short > div {
+  font-size: var(--size-body);
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.short code {
+  font: 0.92em var(--mono);
+}
+.short .rnd {
+  background: none;
+  color: var(--color-text-2);
+  height: 24px;
+  margin: -3px -5px 0 0;
+  width: 24px;
+}
+.short .rnd:hover {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+.short small:not([hidden]) {
+  display: flex;
+  gap: 12px;
+}
+.short small {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+  grid-column: 1 / -1;
+}
+.why {
+  color: var(--color-text-2);
+  font-size: var(--size-caption);
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}

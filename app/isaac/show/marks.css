@@ -1,0 +1,271 @@
+/* Marks lie on other apps. A thin orange line with a
+   soft dark edge can be seen on anything. */
+html,
+body {
+  height: 100%;
+}
+.mark svg {
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  width: 100%;
+}
+.mark :is(ellipse, rect, path) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark .edge {
+  stroke: var(--color-mark-edge);
+  stroke-opacity: 0.35;
+  stroke-width: 3.75;
+}
+.mark .ink {
+  stroke: var(--color-mark);
+  stroke-width: 2.25;
+}
+.mark .tip {
+  fill: var(--color-mark);
+  paint-order: stroke;
+  stroke: var(--color-mark-edge);
+  stroke-opacity: 0.35;
+  stroke-width: 2;
+}
+.mark .fill {
+  fill: var(--color-mark-fill);
+}
+/* Drawn once, along its line. */
+.mark :is(.edge, .ink):not(.loose) {
+  animation: drawn 260ms var(--ease-out) backwards;
+  stroke-dasharray: 100;
+}
+.mark .loose {
+  animation: come 260ms var(--ease-out) backwards;
+  stroke-dasharray: 4 2.25;
+  stroke-linecap: butt;
+}
+.mark :is(.tip, .fill, .words) {
+  animation: come 260ms var(--ease-out) backwards;
+}
+@keyframes drawn {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
+@keyframes come {
+  from {
+    opacity: 0;
+  }
+}
+.words {
+  background: var(--color-mark-label);
+  border-radius: var(--radius-control);
+  box-shadow:
+    inset 0 0 0 1px var(--color-edge),
+    0 2px 10px var(--color-shadow);
+  color: var(--color-mark-text);
+  font-size: var(--size-label);
+  font-weight: 500;
+  left: 0;
+  line-height: 1.35;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  padding: 4px 9px;
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  white-space: pre-line;
+  width: max-content;
+}
+.write .words {
+  border-radius: var(--radius-tile);
+  font-weight: 400;
+  max-width: 300px;
+  padding: 9px 13px;
+}
+.badge {
+  align-items: center;
+  animation: come 260ms var(--ease-out) backwards;
+  background: var(--color-mark);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--color-mark-edge) 50%, transparent);
+  color: var(--color-mark-edge);
+  display: flex;
+  font-size: var(--size-caption);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  height: 20px;
+  justify-content: center;
+  position: absolute;
+  width: 20px;
+  z-index: 1;
+}
+/* Isaac's own cursor. It has no size, so its place is the exact point. The
+   colours are the same in light and dark, because it lies on other apps. */
+.cursor {
+  --cursor: var(--color-mark);
+  height: 0;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 0;
+  z-index: 2;
+}
+.cursor[data-colour="blue"] {
+  --cursor: var(--color-cursor-blue);
+}
+.cursor[data-colour="green"] {
+  --cursor: var(--color-cursor-green);
+}
+.cursor[data-colour="pink"] {
+  --cursor: var(--color-cursor-pink);
+}
+.cursor svg {
+  animation: come 160ms var(--ease-out);
+  display: block;
+  filter: drop-shadow(0 1px 2px var(--color-shadow))
+    drop-shadow(0 0 9px color-mix(in srgb, var(--cursor) 65%, transparent));
+  height: 30px;
+  left: -2px;
+  overflow: visible;
+  position: absolute;
+  top: -3px;
+  transform-origin: 2px 3px;
+  width: 28px;
+}
+.cursor path {
+  fill: var(--cursor);
+  paint-order: stroke;
+  stroke: var(--color-cursor-edge);
+  stroke-linejoin: round;
+  stroke-width: 3.5;
+}
+/* Pressed: once for a click, all the way for a drag or a line. */
+.cursor:is([data-kind$="click"]) svg {
+  animation: pressed 260ms 180ms var(--ease-out);
+}
+.cursor:is([data-kind="drag"], [data-kind="draw"]) svg {
+  transform: scale(0.8);
+}
+/* What it is doing, and a slow breath while it thinks. */
+.cursor .says {
+  animation: come 160ms var(--ease-out);
+  background: var(--color-mark-label);
+  border-radius: var(--radius-control);
+  box-shadow:
+    inset 0 0 0 1.5px var(--cursor),
+    0 2px 10px var(--color-shadow);
+  color: var(--color-mark-text);
+  font-size: var(--size-label);
+  font-weight: 500;
+  left: 24px;
+  line-height: 1.35;
+  max-width: 260px;
+  overflow: hidden;
+  padding: 3px 9px;
+  position: absolute;
+  text-overflow: ellipsis;
+  top: 24px;
+  white-space: nowrap;
+  width: max-content;
+}
+.cursor .says.left {
+  left: auto;
+  right: 8px;
+}
+.cursor .says.above {
+  bottom: 12px;
+  top: auto;
+}
+.cursor.thinks path {
+  animation: breathes 1.6s 400ms infinite ease-in-out;
+}
+@keyframes breathes {
+  50% {
+    opacity: 0.55;
+  }
+}
+.cursor i {
+  position: absolute;
+}
+.ring {
+  animation: ring 480ms 200ms var(--ease-out) both;
+  border: 2.5px solid var(--cursor);
+  border-radius: 50%;
+  height: 44px;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+}
+.ring.second {
+  animation-delay: 330ms;
+}
+.cursor:is([data-kind="drag"], [data-kind="draw"]) .ring {
+  animation: come 160ms 200ms both;
+  height: 18px;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+}
+.way {
+  animation: way 520ms 160ms 2 both;
+  border: solid var(--cursor);
+  border-width: 0 3px 3px 0;
+  filter: drop-shadow(0 0 1px var(--color-cursor-edge));
+  height: 9px;
+  left: 30px;
+  top: 6px;
+  transform: rotate(var(--way));
+  width: 9px;
+}
+.way.second {
+  animation-delay: 260ms;
+}
+.way.down {
+  --way: 45deg;
+}
+.way.up {
+  --way: 225deg;
+}
+.way.left {
+  --way: 135deg;
+}
+.way.right {
+  --way: -45deg;
+}
+@keyframes pressed {
+  40% {
+    transform: scale(0.76);
+  }
+}
+@keyframes ring {
+  from {
+    opacity: 0.95;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+@keyframes way {
+  from {
+    opacity: 0;
+    transform: rotate(var(--way)) translate(-5px, -5px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--way)) translate(7px, 7px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor *,
+  .cursor {
+    animation: none !important;
+  }
+}

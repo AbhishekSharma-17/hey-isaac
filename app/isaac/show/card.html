@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'"
+    />
+    <title>Isaac: answer</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="glyph.css" />
+    <link rel="stylesheet" href="card.css" />
+  </head>
+  <body>
+    <main id="card" data-look="ready" aria-label="Isaac">
+      <header>
+        <span id="i"></span>
+        <h1 id="title" dir="auto"></h1>
+        <span id="tools"></span>
+      </header>
+      <div id="body" tabindex="0" role="region" aria-labelledby="title">
+        <ol id="steps" aria-label="Steps" hidden></ol>
+        <article id="answer" dir="auto" hidden></article>
+        <p id="why" hidden></p>
+      </div>
+      <footer id="foot" hidden>
+        <ul id="queue" aria-label="Waiting and beside it"></ul>
+        <p id="sums">
+          <button id="more" class="link" type="button"></button
+          ><button id="keep" class="link" type="button"></button
+          ><span id="cost"></span>
+        </p>
+      </footer>
+    </main>
+    <div id="live" class="sr" role="status"></div>
+    <div id="spoken" class="sr" role="log"></div>
+    <script src="i18n.js"></script>
+    <script src="ui.js"></script>
+    <script src="format.js"></script>
+    <script src="glyph.js"></script>
+    <script src="card.js"></script>
+  </body>
+</html>

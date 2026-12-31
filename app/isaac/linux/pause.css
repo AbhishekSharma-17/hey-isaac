@@ -1,0 +1,17 @@
+main {
+  align-items: center;
+  border-radius: var(--radius-card);
+  cursor: grab;
+  display: inline-flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+#main {
+  font-size: var(--size-heading);
+  font-weight: 600;
+  min-height: 34px;
+  min-width: 96px;
+}
+#side {
+  min-width: 58px;
+}

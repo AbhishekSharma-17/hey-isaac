@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'self'"
+    />
+    <link rel="stylesheet" href="../show/tokens.css" />
+    <link rel="stylesheet" href="../show/ui.css" />
+    <link rel="stylesheet" href="question.css" />
+    <title>Isaac asks</title>
+  </head>
+  <body>
+    <main
+      class="surface"
+      role="alertdialog"
+      aria-labelledby="title"
+      aria-describedby="facts"
+    >
+      <h1 id="title" class="sh"></h1>
+      <p id="where" dir="auto"></p>
+      <div id="facts">
+        <dl id="receipt"></dl>
+        <p id="content" dir="auto"></p>
+        <div id="picks" hidden></div>
+        <div id="picture" hidden><img id="preview" alt="" /><i></i></div>
+      </div>
+      <div class="two">
+        <button id="no" class="btn sec" type="button" tabindex="-1"></button>
+        <button
+          id="yes"
+          class="btn pri"
+          type="button"
+          tabindex="-1"
+          disabled
+        ></button>
+      </div>
+      <div id="offers" class="two" hidden></div>
+      <p id="how"></p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'"
+    />
+    <title>Isaac</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="glyph.css" />
+    <link rel="stylesheet" href="pill.css" />
+  </head>
+  <body>
+    <main id="pill" data-look="ready" aria-label="Isaac">
+      <span id="i" title="Drag to move Isaac"></span>
+      <button id="status" type="button">
+        <b id="word"></b><span id="now" dir="auto"></span>
+      </button>
+      <form id="ask">
+        <textarea
+          id="text"
+          rows="1"
+          dir="auto"
+          autocomplete="off"
+          aria-label="Ask Isaac"
+          aria-describedby="trouble"
+        ></textarea>
+        <button id="send" class="rnd" aria-label="Send" title="Send"></button>
+      </form>
+      <span id="tools"></span>
+      <p id="detail" dir="auto" hidden></p>
+      <p id="trouble" role="alert" hidden></p>
+      <section id="doubt" aria-label="What did you mean?" hidden></section>
+      <section id="answers" aria-label="Answer" hidden></section>
+    </main>
+    <div id="live" class="sr" role="status"></div>
+    <div id="spoken" class="sr" role="log"></div>
+    <script src="i18n.js"></script>
+    <script src="ui.js"></script>
+    <script src="format.js"></script>
+    <script src="glyph.js"></script>
+    <script src="pill.js"></script>
+  </body>
+</html>

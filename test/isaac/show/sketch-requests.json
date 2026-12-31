@@ -1,0 +1,56 @@
+{
+  "about": "SHW-11 with a real AI. Not run yet, it costs money. Each request goes to Fast and to Deep with this screen of testset/screens. A person looks at the drawn sketch. Good: 8 of 10 pass, and none lies on the wrong thing.",
+  "always": "It is drawn with freehand, looks like one calm line for each stroke, stays in the window and hides nothing that must be read.",
+  "requests": [
+    {
+      "screen": "084",
+      "request": "Sketch the way from the library to the pharmacy along the streets",
+      "look": "Begins at the pin of the library, ends at the pin of the pharmacy, and follows the white streets"
+    },
+    {
+      "screen": "108",
+      "request": "Doodle a chimney with smoke on the shed",
+      "look": "The chimney stands on the upper edge of the brown shed, with the smoke above it"
+    },
+    {
+      "screen": "143",
+      "request": "Sketch a small sailing boat in the empty space under the text",
+      "look": "It can be recognised as a boat, lies on the white page below the last line, and covers no words"
+    },
+    {
+      "screen": "077",
+      "request": "Scribble a star next to the subscribe button",
+      "look": "A star with points, beside the red button and not on it"
+    },
+    {
+      "screen": "045",
+      "request": "Draw freehand around the whole month of August",
+      "look": "One closed line around August with all its days, and no day of another month inside"
+    },
+    {
+      "screen": "053",
+      "request": "Draw a freehand line under the row for water",
+      "look": "Between row 4 and row 5, from the name to the last month. Not under “Water 2”"
+    },
+    {
+      "screen": "106",
+      "request": "Give me a quick doodle of a bee next to the story about the bees",
+      "look": "It can be recognised as a bee and lies beside “How to keep bees in the city”"
+    },
+    {
+      "screen": "091",
+      "request": "Can you sketch a heart around the two purple seats?",
+      "look": "A heart with H9 and H10 inside"
+    },
+    {
+      "screen": "116",
+      "request": "Sketch a curved arrow from the music window to the calculator",
+      "look": "Begins at Music, its tip is at the calculator, and it goes there in a curve"
+    },
+    {
+      "screen": "099",
+      "request": "Don’t draw a box, scribble over the payment to Fjord Air",
+      "look": "The scribble lies on that one row. No box is drawn"
+    }
+  ]
+}

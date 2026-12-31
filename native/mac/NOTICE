@@ -1,0 +1,13 @@
+Parts of this folder come from Kelpie, commit b3d320a, native/driver-macos/Sources.
+Copyright the Kelpie authors. Licensed under the Apache License, Version 2.0, see LICENSE-kelpie.txt.
+Every one of these files was changed for Isaac.
+
+Sources/KeyCombo.swift      from KeyCombo.swift
+Sources/FloorRules.swift    from FloorRules.swift
+Sources/Core.swift          the reading of inputs, from Core.swift
+Sources/AX.swift            from AXCore.swift and Guards.swift
+Sources/Read.swift          ideas and parts from AXSnapshot.swift
+Sources/Act.swift           from AXActions.swift
+Sources/Input.swift         from Input.swift
+Sources/Picture.swift       the picture, from Screen.swift
+Sources/PauseWindow.swift   the shortcuts, from Hotkeys.swift

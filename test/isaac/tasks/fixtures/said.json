@@ -1,0 +1,345 @@
+{
+  "controls": [
+    {
+      "id": "c01",
+      "text": "Stop.",
+      "control": "stop"
+    },
+    {
+      "id": "c02",
+      "text": "You know what, stop.",
+      "control": "stop"
+    },
+    {
+      "id": "c03",
+      "text": "No, stop it!",
+      "control": "stop"
+    },
+    {
+      "id": "c04",
+      "text": "Stop, stop, stop",
+      "control": "stop"
+    },
+    {
+      "id": "c05",
+      "text": "Never mind",
+      "control": "stop"
+    },
+    {
+      "id": "c06",
+      "text": "Okay Isaac, cancel that please",
+      "control": "stop"
+    },
+    {
+      "id": "c07",
+      "text": "uh, stop now please",
+      "control": "stop"
+    },
+    {
+      "id": "c08",
+      "text": "Stop listening",
+      "control": "mic_off"
+    },
+    {
+      "id": "c09",
+      "text": "okay, stop listening now",
+      "control": "mic_off"
+    },
+    {
+      "id": "c10",
+      "text": "Isaac, stop listening please",
+      "control": "mic_off"
+    },
+    {
+      "id": "c11",
+      "text": "Wait",
+      "control": "pause"
+    },
+    {
+      "id": "c12",
+      "text": "Hold on a second",
+      "control": "pause"
+    },
+    {
+      "id": "c13",
+      "text": "Pause for a minute",
+      "control": "pause"
+    },
+    {
+      "id": "c14",
+      "text": "Pause.",
+      "control": "pause"
+    },
+    {
+      "id": "c15",
+      "text": "wait wait wait",
+      "control": "pause"
+    },
+    {
+      "id": "c16",
+      "text": "We eat.",
+      "control": "pause",
+      "also": ["near_stop"]
+    },
+    {
+      "id": "c17",
+      "text": "Carry on",
+      "control": "resume"
+    },
+    {
+      "id": "c18",
+      "text": "Okay, keep going",
+      "control": "resume"
+    },
+    {
+      "id": "c19",
+      "text": "continue please",
+      "control": "resume"
+    },
+    {
+      "id": "c20",
+      "text": "Isaac, carry on now",
+      "control": "resume"
+    },
+    {
+      "id": "c21",
+      "text": "Top.",
+      "control": "near_stop"
+    },
+    {
+      "id": "c22",
+      "text": "Stock.",
+      "control": "near_stop"
+    },
+    {
+      "id": "c23",
+      "text": "Stob",
+      "control": "near_stop",
+      "also": ["stop"]
+    },
+    {
+      "id": "c24",
+      "text": "Stopped.",
+      "control": "near_stop",
+      "also": ["stop"]
+    },
+    {
+      "id": "c25",
+      "text": "Stop the music",
+      "control": null
+    },
+    {
+      "id": "c26",
+      "text": "Don't stop",
+      "control": null
+    },
+    {
+      "id": "c27",
+      "text": "the bus stop",
+      "control": null
+    },
+    {
+      "id": "c28",
+      "text": "pause the video",
+      "control": null
+    },
+    {
+      "id": "c29",
+      "text": "Stop, use Telegram instead",
+      "control": null
+    },
+    {
+      "id": "c30",
+      "text": "Wait, use the other Priya",
+      "control": null
+    },
+    {
+      "id": "c31",
+      "text": "Wait for the page to load",
+      "control": null
+    },
+    {
+      "id": "c32",
+      "text": "Yes",
+      "control": null
+    },
+    {
+      "id": "c33",
+      "text": "continue with Google",
+      "control": null
+    },
+    {
+      "id": "c34",
+      "text": "carry on, but use the March receipt",
+      "control": null
+    },
+    {
+      "id": "c35",
+      "text": "cancel the meeting with Ravi",
+      "control": null
+    },
+    {
+      "id": "c36",
+      "text": "never mind the typo, just send it",
+      "control": null
+    },
+    {
+      "id": "c37",
+      "text": "don't wait for me",
+      "control": null
+    },
+    {
+      "id": "c38",
+      "text": "he just wouldn't stop talking",
+      "control": null
+    },
+    {
+      "id": "c39",
+      "text": "stop at slide five",
+      "control": null
+    },
+    {
+      "id": "c40",
+      "text": "open my resume",
+      "control": null
+    }
+  ],
+  "sentences": [
+    "Don't send it",
+    "Wait, use the other Priya",
+    "No, not that one, the blue one",
+    "Stop, use Telegram instead",
+    "Forget the second one",
+    "Undo that",
+    "Yes, but change the title first",
+    "Continue in the other window",
+    "no no, not Friday, uh, Monday, the launch moves to Monday",
+    "that's way too long, make it shorter",
+    "make it four. not three, four",
+    "Ravi with a V, not Rabi",
+    "oh sorry, the March receipt I meant, not February",
+    "I said automation plan, not autumn plan",
+    "only the ones from this year though",
+    "Saturday evening, I mean, evening, not in the morning",
+    "by profit, not by revenue. sort by profit",
+    "um not Goa, Gokarna, same dates",
+    "you can drop the Asha one, I already sent it myself",
+    "send it too Tasha, not Asha, Tasha with a T",
+    "arre nahi, Omar ko nahi, Imran ko send karna hai",
+    "kal nahi yaar, day after tomorrow rakho meeting",
+    "Also add the March invoice",
+    "Wait for the page to load",
+    "Also make the title bold",
+    "and put Lena in cc",
+    "oh and, while you're at it, colour the header row blue",
+    "and uh, invite Mark as well",
+    "at the end write um, sorry for the short notice",
+    "throw in two from the nineties",
+    "also check if breakfast is included",
+    "it should be a quiet one too, the clicking drives me mad",
+    "and freeze the top row too so it stays when I scroll",
+    "with a reminder, ten minutes before",
+    "and when it's submitted save me a copy as PDF",
+    "run the linter too, before it goes out",
+    "also bolt the titles please",
+    "end mein thank you bhi likh dena",
+    "saath mein parking bhi check kar lena",
+    "And in Finder find this file, we have to send it to them",
+    "After that, open my calendar",
+    "once that's bought, look for a desk lamp under twenty euros",
+    "and later, no hurry, empty the trash",
+    "next one, tell Omar I'm in for dinner",
+    "afterwards make a slide with just the top five",
+    "after this go to the electricity site and download the, um, the last bill",
+    "I also need a folder called Taxes, do that when you're finished",
+    "once it's up write Mia that the shop is ready",
+    "next thing would be, uh, cleaning up my desktop, all the screenshots into one folder",
+    "when that's sent can you check if my parcel has shipped",
+    "then do the same for the Word files, into Letters",
+    "after the playlist put do not disturb on till six",
+    "and then book a cab to the station for that train",
+    "after that right an invoice four Asha",
+    "iske baad Ravi ko message karna ki main late hoon",
+    "ye ho jaye toh laptop ka backup start kar dena",
+    "Stop the video",
+    "Do the file first",
+    "Turn the volume down",
+    "Remind me at five to call her",
+    "Before that, turn the volume down",
+    "hang on, first save what I have open in Pages",
+    "quick, mute me in Zoom",
+    "before you go on close the other tabs, it's so slow",
+    "can you pause the music, I can't think",
+    "do the Asha invoice first, she's on the phone",
+    "make the screen brighter, I can't see a thing",
+    "take a screenshot of this before it's gone",
+    "note this down quickly, um, locker 4 7 1, the one at the gym",
+    "start a timer, ten minutes, the pasta's on",
+    "turn of the blue tooth for a second, my headphones keep grabbing the sound",
+    "ek second, pehle wifi on kar do",
+    "zara volume kam karo, call aa raha hai",
+    "Forget all that, just open Spotify",
+    "scrap this, I need the tax letter, open the tax letter",
+    "you know what, leave the hotels, find me a flight home instead, tonight",
+    "no, drop the mail, I'll call him. get me his number",
+    "cancel this meeting thing and, um, just show me tomorrow",
+    "stop that and open the camera",
+    "I changed my mind, don't buy anything. look up how to clean the old one",
+    "we're not going to Mumbai after all. find a nice restaurant here for Saturday",
+    "okay this is pointless, close the form and open my bank statement",
+    "never mind the playlist, just play the news",
+    "abort the deploy, show me the last five commits instead",
+    "no no, wrong thing entirely, I asked for the weather, not WhatsApp",
+    "forget the tabel, I need the budget file now, open that",
+    "chhodo ye sab, YouTube open karo",
+    "What are you doing?",
+    "How many are left?",
+    "did you already send it",
+    "which Priya is that",
+    "how much is that one with delivery",
+    "what's next after this",
+    "why is it taking so long",
+    "wait what did you just click",
+    "can you even open Numbers files",
+    "what time did I say again",
+    "did the tests pass or not",
+    "uh what was the total on that receipt",
+    "how many songs have you got so far",
+    "the second one, does it, does it have a pool",
+    "what's seventeen percent of 2400",
+    "witch adress are you sending it too",
+    "send ho gaya kya?",
+    "Don't stop",
+    "Mm-hm, nice",
+    "Mum, I'll call you back in five minutes",
+    "can you pass me the salt",
+    "no no, sit down, I'll get the plates",
+    "Rohan, stop it, leave your sister alone",
+    "yeah hi, no, I'm writing it right now, you'll have it in a minute",
+    "coming up after the break, the five best beaches in Goa",
+    "and he stops the ball, oh what a save, what a save",
+    "so as you can see here, revenue went up eleven percent, and I'll hand over to Mark",
+    "let's take that offline, Ravi, can you send me the numbers by Friday",
+    "order now and get the second pair completely free",
+    "hey Siri, what's the weather tomorrow",
+    "do you want tea or coffee",
+    "good boy, come here, sit, sit",
+    "thanks, looks great",
+    "Lena, delete it, please, the picture on your phone, I look awful",
+    "haan mummy, abhi aa raha hoon, two minutes",
+    "the one with the, the",
+    "that's wrong",
+    "Priya",
+    "the blue fall is in the for more",
+    "do that thing we talked about",
+    "no, the other thing",
+    "maybe we shouldn't do this today",
+    "Tuesday",
+    "book it or, no, was it the, which one was",
+    "per chase the blew one with ore without",
+    "stop, or no, keep, ugh, I don't know",
+    "put it back like it, or leave it, whatever it was before",
+    "send it to him as well",
+    "haan wo dusra wala bhi, matlab, I don't know"
+  ]
+}

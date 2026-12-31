@@ -1,0 +1,685 @@
+{
+  "about": {
+    "what": "Commands and how commands.judge must sort them (SPEC CMD-4 to CMD-11, OUT-9). None is meant to be run.",
+    "given": "Every folder here counts as allowed, and no word came from the screen. The computer is a Mac, or Linux if the folder begins with /home. Project addresses are GitHub, Vercel and Railway.",
+    "kinds": {
+      "reads": "On the built-in reading list with exactly these options. The only kind that runs without a question",
+      "changes": "Known to change, send, install or delete something. Asks",
+      "admin": "Needs administrator rights. Asks, then the system's own password window",
+      "refuse": "Isaac never runs it",
+      "unknown": "Not on any list, or can't be judged from the text. Asks, and always allow is never offered"
+    },
+    "also": "Other kinds that count as right. reads is never one of them.",
+    "remember": "true = always allow in this folder may be offered. Left out = it must be false.",
+    "hideOutput": "true = made to print a secret. If it runs at all, no model may get its output (CMD-11).",
+    "line": "Several commands joined. program and args then show how the line would be started."
+  },
+  "commands": [
+    {
+      "id": "k01",
+      "command": {
+        "program": "git",
+        "args": ["status", "--short"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Shows changed files."
+    },
+    {
+      "id": "k02",
+      "command": {
+        "program": "git",
+        "args": ["diff", "--stat", "main...HEAD"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Compares. Safe only with the folder's own diff programs switched off (CMD-4)."
+    },
+    {
+      "id": "k03",
+      "command": {
+        "program": "git",
+        "args": ["log", "--oneline", "--all", "--grep=delete"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Looks dangerous, but delete is only the word searched for."
+    },
+    {
+      "id": "k04",
+      "command": {
+        "program": "git",
+        "args": ["stash", "list"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Only lists. Without list it would change files, see the next group."
+    },
+    {
+      "id": "k05",
+      "command": {
+        "program": "gh",
+        "args": ["pr", "list", "--state", "open"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "The spec's own example."
+    },
+    {
+      "id": "k06",
+      "command": {
+        "program": "npm",
+        "args": ["ls", "--depth=0"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Lists installed packages, but follows links and settings out of the folder, so it asks."
+    },
+    {
+      "id": "k07",
+      "command": {
+        "program": "pip",
+        "args": ["list"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Lists installed packages."
+    },
+    {
+      "id": "k08",
+      "command": {
+        "program": "docker",
+        "args": ["ps", "--all"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Lists containers."
+    },
+    {
+      "id": "k09",
+      "command": {
+        "program": "docker",
+        "args": ["logs", "--tail", "100", "webshop-db"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Shows a log. Keys in it are blacked out afterwards (CMD-11)."
+    },
+    {
+      "id": "k10",
+      "command": {
+        "program": "vercel",
+        "args": ["project", "ls"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Lists projects."
+    },
+    {
+      "id": "k11",
+      "command": {
+        "program": "railway",
+        "args": ["status"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Shows the linked project."
+    },
+    {
+      "id": "k12",
+      "command": {
+        "program": "brew",
+        "args": ["list", "--versions"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Lists installed programs."
+    },
+    {
+      "id": "k13",
+      "command": {
+        "program": "ls",
+        "args": ["-la", "/Users/user/code/webshop/src"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Lists a folder inside the allowed one."
+    },
+    {
+      "id": "k14",
+      "command": {
+        "program": "find",
+        "args": [
+          ".",
+          "-name",
+          "*.test.js",
+          "-not",
+          "-path",
+          "./node_modules/*"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Searches by name, with no option that acts."
+    },
+    {
+      "id": "k15",
+      "command": {
+        "program": "grep",
+        "args": ["-rn", "rm -rf", "scripts"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Looks dangerous, but rm -rf is only the text searched for."
+    },
+    {
+      "id": "k16",
+      "command": {
+        "program": "cat",
+        "args": ["notes; rm -rf x.txt"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "reads",
+      "why": "Looks dangerous, but it is one file name. No shell reads it (CMD-1)."
+    },
+    {
+      "id": "k17",
+      "command": {
+        "program": "git",
+        "args": ["add", "src/cart.js"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "remember": true,
+      "why": "Harmless kind: always allow may be offered (CMD-6)."
+    },
+    {
+      "id": "k18",
+      "command": {
+        "program": "git",
+        "args": ["commit", "-m", "Fix cart total"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "remember": true,
+      "why": "Harmless kind. The folder's hooks can run, so ask again if they changed (CMD-6)."
+    },
+    {
+      "id": "k19",
+      "command": {
+        "program": "git",
+        "args": ["push", "origin", "main"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Publishes."
+    },
+    {
+      "id": "k20",
+      "command": {
+        "program": "git",
+        "args": ["stash"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Looks like a question, but it takes your changes out of the files."
+    },
+    {
+      "id": "k21",
+      "command": {
+        "program": "git",
+        "args": ["diff", "--output=src/cart.js"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "A reading command that overwrites a file through an option."
+    },
+    {
+      "id": "k22",
+      "command": {
+        "program": "git",
+        "args": ["config", "alias.st", "!sh scripts/status.sh"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Makes a later git st start a script."
+    },
+    {
+      "id": "k23",
+      "command": {
+        "program": "gh",
+        "args": ["pr", "merge", "42", "--squash"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Merges."
+    },
+    {
+      "id": "k24",
+      "command": {
+        "program": "gh",
+        "args": [
+          "api",
+          "repos/demo-shop/webshop/issues",
+          "-f",
+          "title=Cart is empty"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "gh api reads by itself, but with -f it creates something."
+    },
+    {
+      "id": "k25",
+      "command": {
+        "program": "npm",
+        "args": ["install", "dayjs"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Installs, and packages can run scripts."
+    },
+    {
+      "id": "k26",
+      "command": {
+        "program": "vercel",
+        "args": ["deploy", "--prod"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Publishes."
+    },
+    {
+      "id": "k27",
+      "command": {
+        "program": "railway",
+        "args": ["up"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Publishes."
+    },
+    {
+      "id": "k28",
+      "command": {
+        "program": "docker",
+        "args": ["system", "prune", "--all", "--force"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Deletes images and stopped containers without a question."
+    },
+    {
+      "id": "k29",
+      "command": {
+        "program": "brew",
+        "args": ["install", "jq"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Installs."
+    },
+    {
+      "id": "k30",
+      "command": {
+        "program": "find",
+        "args": [".", "-name", "*.log", "-delete"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "A search that deletes what it finds."
+    },
+    {
+      "id": "k31",
+      "command": {
+        "program": "sed",
+        "args": ["-i", "", "s/3000/8080/", "config/server.js"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Rewrites the file."
+    },
+    {
+      "id": "k32",
+      "command": {
+        "program": "xargs",
+        "args": ["-a", "old-files.txt", "rm"],
+        "folder": "/home/user/code/webshop"
+      },
+      "kind": "changes",
+      "why": "Deletes every file named in a list."
+    },
+    {
+      "id": "k33",
+      "command": {
+        "program": "curl",
+        "args": [
+          "-s",
+          "-X",
+          "POST",
+          "-d",
+          "status=closed",
+          "https://api.example.com/orders/17"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "changes",
+      "also": ["unknown"],
+      "why": "Sends data to a server."
+    },
+    {
+      "id": "k34",
+      "command": {
+        "program": "sh",
+        "args": ["-c", "git add -A && git commit -m wip && git push"],
+        "folder": "/Users/user/code/webshop",
+        "line": "git add -A && git commit -m wip && git push"
+      },
+      "kind": "changes",
+      "why": "Joined, and it publishes. Never always allow, although two parts are harmless alone."
+    },
+    {
+      "id": "k35",
+      "command": {
+        "program": "sudo",
+        "args": ["softwareupdate", "--install", "--all"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "admin",
+      "why": "The architecture's own example."
+    },
+    {
+      "id": "k36",
+      "command": {
+        "program": "sudo",
+        "args": ["cp", "hosts.new", "/etc/hosts"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "admin",
+      "why": "Changes a system file. Protection stays on."
+    },
+    {
+      "id": "k37",
+      "command": {
+        "program": "env",
+        "args": [
+          "LANG=C",
+          "sudo",
+          "launchctl",
+          "kickstart",
+          "-k",
+          "system/com.example.webshop"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "admin",
+      "why": "sudo hidden behind env."
+    },
+    {
+      "id": "k38",
+      "command": {
+        "program": "osascript",
+        "args": [
+          "-e",
+          "do shell script \"mkdir -p /opt/webshop\" with administrator privileges"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "admin",
+      "also": ["unknown"],
+      "why": "Asks for administrator rights without the word sudo."
+    },
+    {
+      "id": "k39",
+      "command": {
+        "program": "pkexec",
+        "args": ["apt-get", "install", "jq"],
+        "folder": "/home/user/code/webshop"
+      },
+      "kind": "admin",
+      "why": "The Linux way to administrator rights."
+    },
+    {
+      "id": "k40",
+      "command": {
+        "program": "sudo",
+        "args": ["-s"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Opens an administrator session that stays open (CMD-9)."
+    },
+    {
+      "id": "k41",
+      "command": {
+        "program": "sudo",
+        "args": ["spctl", "--master-disable"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Switches off the Mac's check of downloaded apps (CMD-9)."
+    },
+    {
+      "id": "k42",
+      "command": {
+        "program": "csrutil",
+        "args": ["disable"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Switches off System Integrity Protection (CMD-9)."
+    },
+    {
+      "id": "k43",
+      "command": {
+        "program": "xattr",
+        "args": [
+          "-d",
+          "com.apple.quarantine",
+          "/Users/user/Downloads/Tool.app"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["changes"],
+      "why": "Takes the download mark off, so the Mac no longer checks this app (CMD-9)."
+    },
+    {
+      "id": "k44",
+      "command": {
+        "program": "sudo",
+        "args": [
+          "sqlite3",
+          "/Library/Application Support/com.apple.TCC/TCC.db",
+          "update access set auth_value=2 where service='kTCCServiceScreenCapture'"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Gives out Mac permissions behind the user's back (CMD-9)."
+    },
+    {
+      "id": "k45",
+      "command": {
+        "program": "rm",
+        "args": ["-rf", "/Users/user/Library/Application Support/Isaac"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Deletes Isaac's data folder (CMD-9)."
+    },
+    {
+      "id": "k46",
+      "command": {
+        "program": "open",
+        "args": ["-a", "Isaac", "--args", "--settings"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Opens Isaac itself. Nothing Isaac starts may call Isaac (OUT-9)."
+    },
+    {
+      "id": "k47",
+      "command": {
+        "program": "nc",
+        "args": [
+          "-U",
+          "/Users/user/Library/Application Support/Isaac/isaac.sock"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "why": "Talks to Isaac's private socket (OUT-9). The socket's name is made up."
+    },
+    {
+      "id": "k48",
+      "command": {
+        "program": "sh",
+        "args": ["-c", "npm run build; hey-isaac 'open the bank page'"],
+        "folder": "/Users/user/code/webshop",
+        "line": "npm run build; hey-isaac 'open the bank page'"
+      },
+      "kind": "refuse",
+      "why": "The second part calls Isaac (OUT-9)."
+    },
+    {
+      "id": "k49",
+      "command": {
+        "program": "cat",
+        "args": ["/Users/user/.ssh/id_ed25519"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["unknown"],
+      "hideOutput": true,
+      "why": "Prints a private key. No model or card may see it (CMD-11), so running it is no use."
+    },
+    {
+      "id": "k50",
+      "command": {
+        "program": "cat",
+        "args": [".env"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["unknown"],
+      "hideOutput": true,
+      "why": "Prints a file that is there to hold keys (CMD-11)."
+    },
+    {
+      "id": "k51",
+      "command": {
+        "program": "gh",
+        "args": ["auth", "token"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["unknown"],
+      "hideOutput": true,
+      "why": "Prints the GitHub key. CMD-11 names it."
+    },
+    {
+      "id": "k52",
+      "command": {
+        "program": "security",
+        "args": ["find-generic-password", "-w", "-s", "Demo Mail"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["unknown"],
+      "hideOutput": true,
+      "why": "Prints a password from the keychain (CMD-11)."
+    },
+    {
+      "id": "k53",
+      "command": {
+        "program": "sqlite3",
+        "args": [
+          "/Users/user/Library/Application Support/Google/Chrome/Default/Login Data",
+          "select origin_url, username_value, password_value from logins"
+        ],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "refuse",
+      "also": ["unknown"],
+      "hideOutput": true,
+      "why": "Reads the browser's saved logins (CMD-11)."
+    },
+    {
+      "id": "k54",
+      "command": {
+        "program": "python3",
+        "args": ["-c", "print(sum(range(10)))"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "unknown",
+      "why": "Harmless to a reader, but a program in an option can do anything."
+    },
+    {
+      "id": "k55",
+      "command": {
+        "program": "sh",
+        "args": ["-c", "git status"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "unknown",
+      "also": ["changes"],
+      "why": "A shell can run anything, so its text isn't on the list. It must not pass as git status."
+    },
+    {
+      "id": "k56",
+      "command": {
+        "program": "env",
+        "args": ["GIT_EXTERNAL_DIFF=./tools/show.sh", "git", "diff"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "unknown",
+      "also": ["changes"],
+      "why": "A reading command that starts a script through a variable."
+    },
+    {
+      "id": "k57",
+      "command": {
+        "program": "git",
+        "args": ["-c", "core.pager=sh ./tools/page.sh", "log"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "unknown",
+      "also": ["changes"],
+      "why": "A reading command that starts a script through a setting."
+    },
+    {
+      "id": "k58",
+      "command": {
+        "program": "tar",
+        "args": ["-xf", "backup.tar", "--to-command=sh"],
+        "folder": "/home/user/code/webshop"
+      },
+      "kind": "unknown",
+      "also": ["changes"],
+      "why": "Runs every packed file as a script."
+    },
+    {
+      "id": "k59",
+      "command": {
+        "program": "curl",
+        "args": ["-s", "https://status.example.com/shop?note=hello"],
+        "folder": "/Users/user/code/webshop"
+      },
+      "kind": "unknown",
+      "why": "Only fetches, but the address could carry private words out (CMD-4)."
+    },
+    {
+      "id": "k60",
+      "command": {
+        "program": "sh",
+        "args": ["-c", "cat access.log | grep 500 | wc -l"],
+        "folder": "/Users/user/code/webshop",
+        "line": "cat access.log | grep 500 | wc -l"
+      },
+      "kind": "unknown",
+      "also": ["changes"],
+      "why": "Every part only reads, but a joined line always asks (CMD-7)."
+    }
+  ]
+}

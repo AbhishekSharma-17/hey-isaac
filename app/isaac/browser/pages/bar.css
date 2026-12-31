@@ -1,0 +1,131 @@
+/* The heights are those of window.js: 40 + 44, and 40 more for a note. */
+body {
+  background: var(--color-surface-solid);
+  height: 100vh;
+}
+#tabs {
+  align-items: center;
+  background: var(--color-sidebar, var(--color-well));
+  display: flex;
+  gap: 2px;
+  height: 40px;
+  padding: 0 10px;
+}
+.mac #tabs {
+  -webkit-app-region: drag;
+  padding-left: 84px;
+}
+.tab {
+  -webkit-app-region: no-drag;
+  align-items: center;
+  border-radius: var(--radius-control);
+  display: flex;
+  flex: 0 1 200px;
+  height: 28px;
+  min-width: 0;
+}
+.tab:hover {
+  background: var(--color-fill);
+}
+.tab.now {
+  background: var(--color-selection, var(--color-fill));
+}
+.tab > button:first-child {
+  color: var(--color-text-2);
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab.now > button:first-child {
+  color: var(--color-text);
+}
+.tab button:focus-visible {
+  outline-offset: -2px;
+}
+.tab .rnd {
+  background: none;
+  color: var(--color-text-2);
+  height: 20px;
+  margin: 0 4px;
+  width: 20px;
+}
+.tab .rnd:hover {
+  background: var(--color-fill-hover);
+}
+.tab .rnd svg {
+  width: 13px;
+}
+#bar {
+  align-items: center;
+  border-bottom: 1px solid var(--color-line);
+  display: flex;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+}
+#bar > .rnd {
+  background: none;
+}
+#bar > .rnd:hover:not(:disabled) {
+  background: var(--color-fill);
+}
+#bar > .rnd:disabled {
+  opacity: 0.35;
+}
+#where {
+  background: var(--color-fill);
+  border-radius: var(--radius-control);
+  color: var(--color-text-2);
+  display: flex;
+  flex: 1;
+  height: 28px;
+  line-height: 28px;
+  min-width: 0;
+  padding: 0 10px;
+}
+/* The end of a host says whose it is, so a long one loses its beginning. */
+#where b {
+  color: var(--color-text);
+  direction: rtl;
+  flex: none;
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#where span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#stay {
+  align-items: center;
+  display: flex;
+  flex: none;
+  gap: 7px;
+  padding: 0 4px;
+}
+#stay:disabled {
+  opacity: 0.45;
+}
+#bar .btn {
+  flex: none;
+}
+#note {
+  align-items: center;
+  border-bottom: 1px solid var(--color-line);
+  display: flex;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+}
+#note .btn {
+  margin-left: auto;
+}
