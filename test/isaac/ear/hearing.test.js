@@ -157,16 +157,18 @@ test("MIC-6 words that the music hides are read again without it", async () => {
   assert.deepEqual(e.texts(), ["play the music"]);
 });
 
-test("MIC-6 if the noise can’t be taken out any more, everything goes on as before", async () => {
-  const e = await on({
-    start: {
-      voiceOnly: () => {
-        throw Error("no unit");
-      },
-    },
-  });
-  await e.hear(say("send it to"), silence(1300));
-  assert.deepEqual(e.texts(), ["send it to"]);
+test("MIC-6 if the noise can’t be taken out, everything goes on as before, and the log says so", async () => {
+  const fails = () => {
+    throw Error("no unit");
+  };
+  for (const voiceOnly of [fails, () => null]) {
+    const told = [];
+    const onNoise = (isOut) => told.push(isOut);
+    const e = await on({ start: { voiceOnly }, onNoise });
+    await e.hear(say("send it to"), silence(1300));
+    assert.deepEqual(e.texts(), ["send it to"]);
+    assert.deepEqual(told, [false]);
+  }
 });
 
 test("MIC-6 somebody who goes on talking over music isn’t cut off", async () => {

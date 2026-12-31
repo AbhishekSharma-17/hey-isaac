@@ -346,6 +346,7 @@ function connect({
       whisper,
       request,
       folder: join(data, "speech"),
+      onNoise: (isOut) => log.write("ear.noise", { out: isOut }),
       ...(openMicrophone && { open: openMicrophone }),
     }),
   );

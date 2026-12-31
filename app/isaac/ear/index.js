@@ -20,13 +20,14 @@ const { within } = require("./wait");
 const longestHold = 120_000;
 
 /**
- * createEar({ computer, tasks, personal, brains, whisper, startNemotron, request, folder, onTyped, open, now })
+ * createEar({ computer, tasks, personal, brains, whisper, startNemotron, request, folder, onTyped, onNoise, open, now })
  * tasks: may be a stand-in at first, because Tasks needs Ear to start. on() is used
  *   at once and must be remembered, control() only after something was heard.
  * startNemotron: see nemotron.js, only for tests.
  * whisper: a WhisperServer. The app closes it at the end. request: the browser's own
  *   function for requests. folder: where downloaded speech models are kept.
  * onTyped(listener): what was typed into Isaac's text box.
+ * onNoise(isOut): the microphone is on, and its noise is taken out or not.
  * open: opens the microphone, see microphone.js.
  *
  * Settings it reads: language ("en" if left out),
@@ -44,6 +45,7 @@ function createEar({
   request,
   folder,
   onTyped,
+  onNoise,
   open = (options) => require("./microphone").createMicrophone()(options),
   now = Date.now,
 }) {
@@ -133,13 +135,17 @@ function createEar({
   let clean = null; // for this recording
   function voiceIn(block) {
     if (!computer.supports("sound.voiceOnly")) return undefined;
+    const isFirst = !clean;
+    let voice = null;
     try {
       clean ??= computer.sound.voiceOnly();
-      return clean(block) ?? undefined;
+      voice = clean(block);
     } catch (error) {
       console.error("The noise can’t be taken out:", error);
-      clean = () => null;
     }
+    if (isFirst) onNoise?.(!!voice);
+    if (!voice) clean = () => null; // until the microphone is opened again
+    return voice ?? undefined;
   }
 
   const mic = createSwitch({
