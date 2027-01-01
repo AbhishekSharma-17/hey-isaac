@@ -179,7 +179,7 @@ More than 2,800 automated tests pass. Longer tests with real voices, apps and AI
 
 ## Contributing
 
-Ideas and problems are welcome in [Issues](https://github.com/AbhishekSharma-17/hey-isaac/issues). Run `npm run check` before you send a change. Run `git config core.hooksPath .githooks` once, and Git refuses keys and private details.
+[What comes next](docs/plan.md) is the plan. Ideas and problems are welcome in [Issues](https://github.com/AbhishekSharma-17/hey-isaac/issues). Run `npm run check` before you send a change. Run `git config core.hooksPath .githooks` once, and Git refuses keys and private details.
 
 ## Credits
 
