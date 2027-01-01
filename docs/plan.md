@@ -219,15 +219,15 @@ Isaac reads, presses and types in an app behind yours. Your mouse doesn't move, 
 
 ## Decisions that are needed
 
-| Before | Question                                                                 | Suggestion                                             |
-| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------ |
-| 1.6    | Cookie banners: which button?                                            | "Only necessary" if there is one, otherwise ask        |
-| 2.1    | May the text of covered windows of the task's app go to the AI?          | Yes, and the Privacy page says so                      |
-| 2.3    | Keep looking while a password manager is open, with its window black?    | Yes                                                    |
-| 3.6    | May Isaac turn on privacy switches in System Settings if you ask for it? | No, it opens the page                                  |
-| 4.1    | May MAI get the sound at the first pause, before the sentence is over?   | Yes. Some sentences are then paid twice, a tiny amount |
-| 4.3    | A small paid test of two live models                                     | Yes, with a limit set before                           |
-| 5.7    | Apple's paid membership                                                  | Only when others are to install Isaac                  |
+| Before | Question                                                                 | Suggestion                                                                                                   |
+| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| 1.6    | Cookie banners: which button?                                            | **Decided on 1 January 2027:** Isaac presses "Only necessary" by itself. If there is no such button, it asks |
+| 2.1    | May the text of covered windows of the task's app go to the AI?          | Yes, and the Privacy page says so                                                                            |
+| 2.3    | Keep looking while a password manager is open, with its window black?    | Yes                                                                                                          |
+| 3.6    | May Isaac turn on privacy switches in System Settings if you ask for it? | No, it opens the page                                                                                        |
+| 4.1    | May MAI get the sound at the first pause, before the sentence is over?   | Yes. Some sentences are then paid twice, a tiny amount                                                       |
+| 4.3    | A small paid test of two live models                                     | Yes, with a limit set before                                                                                 |
+| 5.7    | Apple's paid membership                                                  | Only when others are to install Isaac                                                                        |
 
 ## Rules while building
 
